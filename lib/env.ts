@@ -42,11 +42,11 @@ export const serverEnvSchema = publicEnvSchema.extend({
   TWILIO_ACCOUNT_SID: optionalString,
   TWILIO_AUTH_TOKEN: optionalString,
 
-  // Google Calendar OAuth (Phase 4)
+  // Google Calendar OAuth (after MVP)
   GOOGLE_OAUTH_CLIENT_ID: optionalString,
   GOOGLE_OAUTH_CLIENT_SECRET: optionalString,
 
-  // Encrypts OAuth refresh tokens at rest (Phase 4)
+  // Encrypts OAuth refresh tokens at rest (after MVP)
   TOKEN_ENCRYPTION_KEY: optionalString,
 
   // Sentry source map upload (build time only)

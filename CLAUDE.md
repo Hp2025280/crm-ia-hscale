@@ -5,8 +5,12 @@
 ## Produto
 
 IA de atendimento comercial por **SMS** para empresas de **HVAC nos EUA**, multi-tenant (vendida
-para várias empresas). Atende leads em tempo real, qualifica, agenda estimates em agenda real
-(Google Calendar), faz follow-up, transfere para humanos e registra tudo no CRM próprio.
+para várias empresas). Atende leads em tempo real, qualifica, registra pedidos de visita/estimate
+(confirmados por um humano no painel), faz follow-up, transfere para humanos e registra tudo no CRM próprio.
+
+**Escopo atual: MVP enxuto** (decidido em 2026-12-02, detalhes em `docs/ROADMAP.md`): uma empresa
+piloto, sem Google Calendar (IA coleta preferência → humano confirma), config do tenant por seed,
+painel mínimo, follow-up com cadência fixa. Não construa o que foi cortado sem o Vitor pedir.
 
 **Princípio central:** a IA executa tarefas comerciais delimitadas; o banco (CRM) é a verdade
 operacional; o humano controla exceções, negociação e decisões técnicas.
@@ -40,7 +44,9 @@ Requisitos completos: `docs/requisitos.md`. Fases: `docs/ROADMAP.md`. Onde param
   na parte fixa do prompt de cada tenant.
 - **Inngest** (`/api/inngest`): fila, retries, debounce, concorrência por conversa, follow-ups e
   lembretes. **Não** usar cron da Vercel nem `setTimeout`.
-- **Google Calendar** via OAuth por tenant (`googleapis`): freebusy na consulta, revalidação na reserva.
+- **Agendamento no MVP:** a IA cria `appointment_requests` (dia/período preferido); humano confirma
+  data/hora no painel; só então sai SMS de confirmação e lembrete. **Google Calendar** (OAuth por
+  tenant, freebusy, revalidação na reserva) fica para depois do MVP — não bloquear na modelagem.
 - **zod** valida toda entrada: env, webhooks, formulários, args e saídas de tools.
 - **shadcn/ui** (base-nova) + Tailwind 4 no painel. **Sentry** para erros, com coleta de dados
   pessoais desligada (`lib/observability/sentry-options.ts`).
@@ -54,8 +60,8 @@ Requisitos completos: `docs/requisitos.md`. Fases: `docs/ROADMAP.md`. Onde param
    `tenant_id` explicitamente**.
 3. **A IA só age via tools**; `tenant_id` é injetado pelo servidor, nunca argumento do modelo. Tools
    validam tudo e retornam erro estruturado em vez de inventar.
-4. **Nunca inventar** horários, preços ou serviços; não prometer resultados; não confirmar agendamento
-   sem disponibilidade validada; não alterar orçamentos nem oferecer descontos; não orientar reparos perigosos.
+4. **Nunca inventar** horários, preços ou serviços; não prometer resultados; **a IA nunca confirma
+   agendamento** (no MVP só um humano confirma; a IA diz que a equipe vai confirmar); não alterar orçamentos nem oferecer descontos; não orientar reparos perigosos.
 5. **Emergências** (gás, monóxido de carbono, fumaça, faísca, risco): detecção determinística por
    palavras-chave **antes** da IA + classificação. Resposta com **texto fixo revisado** (sair do local,
    ligar 911/distribuidora de gás) + alerta imediato a humano. O modelo não redige essa mensagem.
@@ -64,8 +70,8 @@ Requisitos completos: `docs/requisitos.md`. Fases: `docs/ROADMAP.md`. Onde param
    8h–21h no fuso do lead (configurável por estado).
 7. **Porta única de envio** `lib/sms/send.ts`: checa opt-out, controle humano, IA desligada, horário,
    limite de frequência e duplicidade imediatamente antes de enviar.
-8. **Idempotência:** inbound com `MessageSid` único; envios com chave de dedup; reservas com
-   constraint no banco + revalidação no Calendar. Sem mensagens nem agendamentos duplicados.
+8. **Idempotência:** inbound com `MessageSid` único; envios com chave de dedup; no máximo uma
+   solicitação de agendamento aberta por lead (constraint no banco). Sem mensagens nem agendamentos duplicados.
 9. **Webhook rápido:** valida assinatura, grava, dispara evento Inngest, responde 200. O resto no job.
 10. **Auditoria:** `ai_runs` (entrada, saída, tools, args, resultados, modelo, tokens, latência) e
     `integration_errors` (visível no painel). Estados de conversa: `ai_active`, `human_control`,

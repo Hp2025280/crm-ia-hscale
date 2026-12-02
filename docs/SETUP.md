@@ -6,8 +6,8 @@
 
 1. **Twilio A2P 10DLC** — sem registro aprovado, SMS para números dos EUA são bloqueados ou filtrados.
    Brand + campanha levam de dias a semanas. Ver seção Twilio.
-2. **Verificação do app OAuth do Google** — o escopo do Calendar é "sensível"; sem verificação, só
-   usuários de teste (até 100) conseguem conectar e os tokens podem expirar em 7 dias. Leva semanas.
+2. ~~Verificação do app OAuth do Google~~ — **adiada**: o Google Calendar saiu do MVP enxuto. Quando
+   voltar, comece a verificação cedo (escopo "sensível", leva semanas).
 3. **Advogado** — revisar o texto de consentimento de SMS, a política de privacidade e os termos
    (as regras da FCC sobre revogação de consentimento mudaram em 2026).
 
@@ -64,7 +64,7 @@ Copie para o `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` (API URL), `NEXT_PUBLIC_SU
    Twilio se vamos usar subcontas ou o programa ISV.
 4. Por cliente: um Messaging Service e números exclusivos (configurados pelo app na Fase 2).
 
-## 6. Google Cloud (Fase 4)
+## 6. Google Cloud (depois do MVP — Calendar adiado)
 
 1. console.cloud.google.com → projeto **h-scale**.
 2. Ative a **Google Calendar API**.
