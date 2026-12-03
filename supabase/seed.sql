@@ -1,0 +1,131 @@
+-- Local development seed: pilot tenant High Flow (Massachusetts).
+-- Source: "High Flow Sales & Operations Playbook" v1.0 (2026-12-02).
+--
+-- DEV ONLY. The phone number and the form key below are local fixtures, not real Twilio or
+-- production values. Production onboarding is done by hand (docs/SETUP.md).
+--
+-- Pending from the pilot (keep in sync with docs/STATUS.md):
+--   * business days/hours (Julia 8:00-15:00 confirmed; days TBD)
+--   * service ZIP codes (empty = the AI cannot confirm the area and hands off to a human)
+--   * fees/prices: the AI must not mention any value until Richard confirms
+--   * emergency text: needs review before go-live
+
+insert into public.tenants (id, name, slug, timezone, status, ai_enabled)
+values ('00000000-0000-4000-8000-000000000001', 'High Flow', 'high-flow', 'America/New_York',
+        'active', true);
+
+insert into public.tenant_settings
+  (tenant_id, business_hours, services, service_zips, faq, tone, cadence, templates, quiet_hours)
+values (
+  '00000000-0000-4000-8000-000000000001',
+
+  -- Business hours (tenant timezone). Days are PROVISIONAL until High Flow confirms.
+  '{
+     "timezone": "America/New_York",
+     "provisional": true,
+     "weekly": {
+       "mon": [{"start": "08:00", "end": "15:00"}],
+       "tue": [{"start": "08:00", "end": "15:00"}],
+       "wed": [{"start": "08:00", "end": "15:00"}],
+       "thu": [{"start": "08:00", "end": "15:00"}],
+       "fri": [{"start": "08:00", "end": "15:00"}],
+       "sat": [],
+       "sun": []
+     }
+   }'::jsonb,
+
+  -- Services and the questions the AI may ask (playbook pp. 08-09). Ask only 4-6 questions that
+  -- were not answered yet; record "unknown" and move on.
+  '[
+     {"key": "repair", "name": "Repair", "questions": [
+       "Is your system completely down, or is it still running?",
+       "When did the issue start?",
+       "Is your home without heat or cooling right now?",
+       "Do you know the type and approximate age of your system?",
+       "Has another technician looked at it recently?"]},
+     {"key": "replacement", "name": "Replacement", "questions": [
+       "Is the existing system still working?",
+       "How old is the system, approximately?",
+       "Have you had any recent repairs?",
+       "Are you replacing one system or more than one?",
+       "When are you hoping to complete the project?"]},
+     {"key": "new_installation", "name": "New installation", "questions": [
+       "Is this a new construction project or an existing home being renovated?",
+       "What type of heating and cooling system are you considering?",
+       "Approximately how large is the property, and how many levels does it have?",
+       "What is the project timeline? Is the site ready for an assessment?"]},
+     {"key": "maintenance", "name": "Maintenance", "questions": [
+       "How many systems do you have, and what type are they?",
+       "When was your last maintenance service?",
+       "Are you currently experiencing any issues, or is this routine maintenance?"]},
+     {"key": "duct_cleaning", "name": "Duct cleaning", "questions": [
+       "What prompted you to reach out: dust, odors, a renovation, or something else?",
+       "How many systems and floors does the property have?",
+       "When were the ducts last cleaned, if you know?",
+       "Is there access to the attic, basement or other relevant areas?"]}
+   ]'::jsonb,
+
+  '{}',
+
+  '[
+     {"topic": "prices_and_fees",
+      "answer": "Do not mention any price, fee, discount, financing or warranty. Say the team will review the request and confirm the details."},
+     {"topic": "estimates",
+      "answer": "Richard reviews replacement and installation options in person. Do not promise dates; the team confirms the visit."},
+     {"topic": "same_day",
+      "answer": "Do not promise same-day service. Say the team will check availability and confirm."},
+     {"topic": "who_will_contact",
+      "answer": "A member of the High Flow team will contact the customer during business hours."}
+   ]'::jsonb,
+
+  'Friendly, short and professional American English. Listen first, acknowledge the problem, ask one question at a time. Identify as "the High Flow team"; never claim to be a person. Never diagnose, never give repair instructions, never invent availability or prices.',
+
+  -- New-lead cadence (playbook p. 11). Days count from the lead arrival. Calls become tasks for
+  -- the attendant and move to the next business hours when needed; SMS respect quiet hours.
+  '{
+     "stop_on": ["lead_replied", "appointment_requested", "declined", "opted_out", "human_control"],
+     "steps": [
+       {"key": "welcome_sms",     "channel": "sms",  "offset_minutes": 0, "template_in_hours": "welcome_in_hours", "template_after_hours": "welcome_after_hours"},
+       {"key": "first_call",      "channel": "call", "offset_minutes": 0},
+       {"key": "second_call",     "channel": "call", "after": "first_call_no_answer", "offset_minutes": 20},
+       {"key": "day0_followup",   "channel": "sms",  "offset_minutes": 150,  "template": "day0_followup"},
+       {"key": "day1_call",       "channel": "call", "offset_days": 1},
+       {"key": "day3_sms",        "channel": "sms",  "offset_days": 3,      "template": "day3_check_in"},
+       {"key": "day5_call",       "channel": "call", "offset_days": 5},
+       {"key": "day7_close_sms",  "channel": "sms",  "offset_days": 7,      "template": "day7_close", "then_stage": "dormant"}
+     ]
+   }'::jsonb,
+
+  -- Fixed, reviewed texts. Placeholders in {braces}. The AI never writes these.
+  '{
+     "welcome_in_hours": "Hi {first_name}, this is the High Flow team. Thanks for reaching out about your HVAC system. We''ll try to call you shortly. If another time works better, just reply here. Reply STOP to opt out.",
+     "welcome_after_hours": "Hi {first_name}, thanks for contacting High Flow. Our office is currently closed. We''ll follow up during our next business hours. You can reply here with details about your HVAC issue. Reply STOP to opt out.",
+     "day0_followup": "Hi {first_name}, Julia from High Flow again. Still having trouble with your system? Reply with a good time and I''ll call you.",
+     "day3_check_in": "Hi {first_name}, just checking whether you still need help with your HVAC system. Would you like us to find a time for a visit?",
+     "day7_close": "Hi {first_name}, I''ll close your request for now. If you still need help, just reply here and we''ll be happy to assist.",
+     "appointment_confirmed": "Hi {first_name}, your High Flow appointment is confirmed for {date}, between {start} and {end}, at {address}. If you need to reschedule, please reply or call {business_phone}. Thank you!",
+     "appointment_reminder": "Hi {first_name}, a quick reminder of your High Flow appointment tomorrow between {start} and {end}. Please let us know if anything has changed or if there are special access instructions.",
+     "help": "High Flow: HVAC service requests by text. Call {business_phone} for help. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out.",
+     "opt_out_confirmation": "You are unsubscribed from High Flow texts and will not receive more messages. Reply START to resubscribe.",
+     "opt_in_confirmation": "You are resubscribed to High Flow texts. Reply STOP to opt out.",
+     "emergency": "PENDING REVIEW - If you smell gas, see smoke or sparks, or your carbon monoxide alarm is sounding, leave the home now and call 911 or your gas utility from a safe place. Do not touch switches or equipment. We have alerted our team."
+   }'::jsonb,
+
+  '{"start": "08:00", "end": "21:00"}'::jsonb
+);
+
+-- DEV ONLY fixture number (555-01xx is reserved for fiction). No Twilio SIDs.
+insert into public.phone_numbers (id, tenant_id, e164, is_active)
+values ('00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000001',
+        '+16175550100', true);
+
+-- DEV ONLY form key: "dev-only-high-flow-web-form" (stored as sha256).
+insert into public.lead_sources (id, tenant_id, slug, name, kind, public_key_hash)
+values
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000001',
+   'website-form', 'Website form', 'web_form',
+   encode(extensions.digest('dev-only-high-flow-web-form', 'sha256'), 'hex')),
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000001',
+   'inbound-sms', 'Inbound SMS', 'sms_inbound', null),
+  ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000001',
+   'manual', 'Manual entry', 'manual', null);

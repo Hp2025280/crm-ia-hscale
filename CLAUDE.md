@@ -9,8 +9,11 @@ para várias empresas). Atende leads em tempo real, qualifica, registra pedidos 
 (confirmados por um humano no painel), faz follow-up, transfere para humanos e registra tudo no CRM próprio.
 
 **Escopo atual: MVP enxuto** (decidido em 2026-12-02, detalhes em `docs/ROADMAP.md`): uma empresa
-piloto, sem Google Calendar (IA coleta preferência → humano confirma), config do tenant por seed,
-painel mínimo, follow-up com cadência fixa. Não construa o que foi cortado sem o Vitor pedir.
+piloto (**High Flow**, MA — playbook v1.0), IA coleta preferência de horário → humano confirma, config
+do tenant por seed, painel mínimo, cadência fixa do playbook (SMS automáticos + tarefas de ligação
+para a atendente). No horário comercial a atendente qualifica; fora dele a IA qualifica por SMS e
+passa para ela. A IA nunca menciona valores. Conectar agenda: pedido, falta decidir qual.
+Não construa o que foi cortado sem o Vitor pedir.
 
 **Princípio central:** a IA executa tarefas comerciais delimitadas; o banco (CRM) é a verdade
 operacional; o humano controla exceções, negociação e decisões técnicas.
@@ -87,7 +90,10 @@ Requisitos completos: `docs/requisitos.md`. Fases: `docs/ROADMAP.md`. Onde param
   `lib/db/admin.ts` (server-only, ignora RLS).
 - Inngest: client em `inngest/client.ts`; eventos tipados com `eventType()` + zod; toda função
   registrada em `inngest/functions/index.ts`.
-- Testes: Vitest em `tests/unit` e `tests/e2e`. `npm run check` = typecheck + lint + testes.
+- Testes: Vitest em `tests/unit`, `tests/db` (banco local) e `tests/e2e`. Toda tabela nova com dado de
+  cliente entra em `TENANT_TABLES` de `tests/db/helpers.ts` e ganha RLS na mesma migration.
+- Banco: chaves compostas `(tenant_id, id)` nas relações; `tenant_id` imutável (trigger); enums como
+  `text` + `check`; telefones no domínio `e164`; helpers de RLS no schema `private`.
 
 ## Comandos
 
@@ -96,5 +102,6 @@ npm run dev:all     # Next (3000) + Inngest dev server (8288)
 npm run db:start    # Supabase local (Docker precisa estar aberto); db:status mostra URLs/chaves
 npm run db:reset    # recria o banco local aplicando migrations + seed
 npm run db:types    # regenera lib/db/types.ts
-npm run check       # typecheck + lint + testes
+npm run check       # typecheck + lint + testes unitários (sem Docker)
+npm run test:db     # testes de RLS e constraints no Supabase local (tests/db)
 ```

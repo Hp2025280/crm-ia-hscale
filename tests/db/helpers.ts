@@ -1,0 +1,261 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/db/types";
+
+/**
+ * Helpers for database tests. They run against the LOCAL Supabase (npm run db:start) using
+ * the keys in .env.local, and create their own tenants and users with random names.
+ */
+
+export type Db = SupabaseClient<Database>;
+
+function env(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is missing. Run the DB tests with .env.local filled in.`);
+  return value;
+}
+
+export function assertLocalDatabase() {
+  const url = env("NEXT_PUBLIC_SUPABASE_URL");
+  const host = new URL(url).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(`DB tests only run against the local Supabase, not ${url}.`);
+  }
+}
+
+const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
+
+export function adminClient(): Db {
+  return createClient<Database>(
+    env("NEXT_PUBLIC_SUPABASE_URL"),
+    env("SUPABASE_SECRET_KEY"),
+    clientOptions,
+  );
+}
+
+export function anonClient(): Db {
+  return createClient<Database>(
+    env("NEXT_PUBLIC_SUPABASE_URL"),
+    env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
+    clientOptions,
+  );
+}
+
+export function randomPhone(): string {
+  return `+1617555${String(randomInt(0, 10_000)).padStart(4, "0")}`;
+}
+
+export function uniqueSlug(prefix: string): string {
+  return `${prefix}-${randomUUID().slice(0, 8)}`;
+}
+
+/** Creates a confirmed user and returns a client signed in as that user. */
+export async function createUser(admin: Db): Promise<{ userId: string; client: Db }> {
+  const email = `test-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error) throw created.error;
+
+  const client = anonClient();
+  const signedIn = await client.auth.signInWithPassword({ email, password });
+  if (signedIn.error) throw signedIn.error;
+
+  return { userId: created.data.user.id, client };
+}
+
+export function must<T>(result: { data: T; error: unknown }): NonNullable<T> {
+  if (result.error) throw result.error;
+  if (result.data === null || result.data === undefined) throw new Error("Expected data, got null");
+  return result.data;
+}
+
+/** A tenant with one row in every tenant-scoped table. */
+export async function createTenantFixture(admin: Db, name: string) {
+  const tenant = must(
+    await admin
+      .from("tenants")
+      .insert({ name, slug: uniqueSlug(name.toLowerCase()), timezone: "America/New_York" })
+      .select()
+      .single(),
+  );
+  const tenantId = tenant.id;
+
+  must(await admin.from("tenant_settings").insert({ tenant_id: tenantId }).select().single());
+
+  const businessNumber = randomPhone();
+  must(
+    await admin
+      .from("phone_numbers")
+      .insert({ tenant_id: tenantId, e164: businessNumber })
+      .select()
+      .single(),
+  );
+  const source = must(
+    await admin
+      .from("lead_sources")
+      .insert({ tenant_id: tenantId, slug: "form", name: "Form", kind: "web_form" })
+      .select()
+      .single(),
+  );
+
+  const leadPhone = randomPhone();
+  const lead = must(
+    await admin
+      .from("leads")
+      .insert({ tenant_id: tenantId, phone: leadPhone, source_id: source.id, first_name: name })
+      .select()
+      .single(),
+  );
+  const conversation = must(
+    await admin
+      .from("conversations")
+      .insert({ tenant_id: tenantId, lead_id: lead.id })
+      .select()
+      .single(),
+  );
+  const message = must(
+    await admin
+      .from("messages")
+      .insert({
+        tenant_id: tenantId,
+        conversation_id: conversation.id,
+        lead_id: lead.id,
+        direction: "inbound",
+        sender_type: "lead",
+        body: "My AC stopped working",
+        from_e164: leadPhone,
+        to_e164: businessNumber,
+        twilio_sid: `SM${randomUUID().replaceAll("-", "")}`,
+        status: "received",
+      })
+      .select()
+      .single(),
+  );
+
+  const leadRef = { tenant_id: tenantId, lead_id: lead.id };
+  must(
+    await admin
+      .from("consents")
+      .insert({
+        ...leadRef,
+        phone: leadPhone,
+        channels: ["sms", "calls"],
+        consent_text: "I agree to receive texts and calls.",
+        consent_text_version: "test-v1",
+        captured_at: new Date().toISOString(),
+      })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("opt_outs")
+      .insert({ tenant_id: tenantId, phone: randomPhone(), source: "stop_keyword" })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("handoffs")
+      .insert({
+        ...leadRef,
+        conversation_id: conversation.id,
+        reason: "lead_replied",
+        requested_by: "system",
+      })
+      .select()
+      .single(),
+  );
+  const callTask = must(
+    await admin
+      .from("call_tasks")
+      .insert({ ...leadRef, kind: "first_call", due_at: new Date().toISOString() })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("staff_alerts")
+      .insert({ ...leadRef, kind: "new_lead", title: "New lead" })
+      .select()
+      .single(),
+  );
+  const appointment = must(
+    await admin
+      .from("appointment_requests")
+      .insert({ ...leadRef, preferred_period: "morning", created_by: "ai" })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("scheduled_jobs")
+      .insert({
+        ...leadRef,
+        kind: "cadence_sms",
+        step_key: "day3_sms",
+        run_at: new Date().toISOString(),
+      })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("pipeline_events")
+      .insert({ ...leadRef, type: "lead_created", actor_type: "system" })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("ai_runs")
+      .insert({
+        ...leadRef,
+        conversation_id: conversation.id,
+        purpose: "conversation",
+        model: "test-model",
+        input: {},
+        status: "ok",
+      })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("integration_errors")
+      .insert({ tenant_id: tenantId, provider: "twilio", operation: "send", message: "test" })
+      .select()
+      .single(),
+  );
+
+  return {
+    tenantId,
+    businessNumber,
+    leadPhone,
+    lead,
+    conversation,
+    message,
+    callTask,
+    appointment,
+  };
+}
+
+export const TENANT_TABLES = [
+  "tenant_settings",
+  "memberships",
+  "phone_numbers",
+  "lead_sources",
+  "leads",
+  "consents",
+  "opt_outs",
+  "conversations",
+  "messages",
+  "handoffs",
+  "call_tasks",
+  "staff_alerts",
+  "appointment_requests",
+  "scheduled_jobs",
+  "pipeline_events",
+  "ai_runs",
+  "integration_errors",
+] as const;

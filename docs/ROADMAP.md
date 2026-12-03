@@ -7,13 +7,18 @@ Legenda: `[x]` feito · `[ ]` pendente · `[~]` parcial
 Lançar com **uma empresa piloto**. Cortes em relação ao requisito original (voltam depois, sem
 refazer arquitetura):
 
-- **Sem Google Calendar no MVP.** A IA coleta dia e período preferidos e cria uma _solicitação de
-  agendamento_; um humano confirma data e hora no painel; a confirmação por SMS e o lembrete saem
-  depois disso. Remarcar e cancelar também viram solicitações para o humano.
+- **Agendamento:** a IA coleta dia e período preferidos e cria uma _solicitação de agendamento_; um
+  humano confirma data e hora no painel; a confirmação por SMS e o lembrete saem depois disso.
+  Remarcar e cancelar também viram solicitações para o humano. **Conectar uma agenda** (para
+  oferecer horários reais) foi pedido pelo Vitor em 2026-12-03 — falta decidir qual (Housecall Pro,
+  que a High Flow já usa, ou Google Calendar) e em que fase.
 - **Configuração do tenant por seed/arquivo**, não pelo painel (serviços, ZIPs, horários, FAQ, tom, cadência).
 - **Painel mínimo:** inbox, assumir/devolver conversa, leads com estágio e próxima ação, confirmar
   agendamentos, falhas.
-- **Follow-up com cadência fixa** (com todas as condições de parada).
+- **Follow-up com cadência fixa do playbook** (SMS automáticos + tarefas de ligação para a atendente),
+  com todas as condições de parada.
+- **Horário comercial:** no expediente a atendente qualifica (a IA não conversa); fora do expediente a
+  IA qualifica por SMS e passa para a atendente. A IA nunca menciona valores.
 - **Onboarding manual** do tenant (número e Messaging Service da Twilio configurados à mão).
   `tenant_id` + RLS continuam em todas as tabelas.
 
@@ -47,17 +52,22 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 - [ ] Projetos Supabase na nuvem (dev e prod) — depende do Vitor
 - [ ] Repositório Git remoto (GitHub privado) — depende do Vitor
 
-## Fase 1 — Banco multi-tenant (peso ~15%)
+## Fase 1 — Banco multi-tenant ✅ (peso ~15%)
 
-- [ ] Proposta final do modelo de dados (aprovação do Vitor)
-- [ ] Migrations: tenants, tenant_settings, memberships, phone_numbers, lead_sources, leads, consents,
-      opt_outs, conversations, messages, appointment_requests, pipeline_events, handoffs,
-      scheduled_jobs, ai_runs, integration_errors, unrouted_messages
-- [ ] RLS em todas as tabelas de dados de cliente
-- [ ] Constraints: lead único `(tenant_id, phone)`, `MessageSid` único, dedup de envios
-- [ ] Seed com o tenant piloto (config: serviços, ZIPs, horários, FAQ, tom, cadência)
-- [ ] Testes provando que um tenant não lê nem escreve dados de outro
-- [ ] Tipos gerados
+- [x] Proposta do modelo de dados aprovada (2026-12-03)
+- [x] Migrations: tenants, tenant_settings, platform_admins, memberships, phone_numbers, lead_sources,
+      leads, consents, opt_outs, conversations, messages, handoffs, call_tasks, staff_alerts,
+      appointment_requests, scheduled_jobs, pipeline_events, ai_runs, integration_errors,
+      unrouted_messages
+- [x] RLS em todas as tabelas; anônimo sem acesso; platform_admin vê todos os tenants
+- [x] Constraints: lead único `(tenant_id, phone)`, `MessageSid` único, dedup de envios, uma
+      solicitação de agendamento aberta por lead, uma tarefa de ligação aberta por tipo, chaves
+      compostas impedem referência entre tenants, `tenant_id` imutável, auditoria append-only
+- [x] Só humano logado confirma agendamento (trigger no banco)
+- [x] Transições de estado da conversa registradas automaticamente em `pipeline_events`
+- [x] Seed da High Flow (textos e cadência do playbook; dias, ZIPs e texto de emergência pendentes)
+- [x] 22 testes de banco (`npm run test:db`): isolamento entre tenants e regras de negócio
+- [x] Tipos gerados (`lib/db/types.ts`)
 
 ## Fase 2 — Entrada e saída de SMS (peso ~22%)
 
@@ -87,6 +97,8 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 
 - [ ] Login (Supabase Auth) + `proxy.ts`
 - [ ] Inbox em tempo real; assumir/devolver conversa; responder manualmente
+- [ ] Fila de ligações da atendente: botão "Ligar" (registra início) + resultado (atendeu, não
+      atendeu, caixa postal…); alertas (painel + SMS no celular da equipe)
 - [ ] Lista de leads com origem, estágio, próxima ação e histórico
 - [ ] Fila de solicitações de agendamento: confirmar data/hora (dispara SMS de confirmação + lembrete)
 - [ ] Falhas de integração, mensagens não entregues e não roteadas
@@ -94,7 +106,9 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 
 ## Fase 5 — Follow-ups e lembretes (peso ~7%)
 
-- [ ] Cadência fixa (ex.: 1 dia, 3 dias, encerra) definida na config do tenant
+- [ ] Cadência do playbook: SMS imediato, ligação ≤1 min, 2ª ligação 15–30 min, SMS 2–3h, ligação
+      dia 1, SMS dia 3, ligação dia 5, SMS dia 7 (lead vira `dormant`); dias contados da chegada;
+      ligações movidas para o próximo horário comercial
 - [ ] Condições de parada revalidadas antes de cada envio (respondeu, recusou, STOP, humano, agendado)
 - [ ] Lembrete de visita confirmada
 - [ ] Espelho em `scheduled_jobs` visível no painel
@@ -108,7 +122,8 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 
 ## Depois do MVP (não construir agora, não bloquear na arquitetura)
 
-- Agendamento automático no Google Calendar (OAuth por tenant, freebusy, reserva sem duplicidade)
+- Reserva automática na agenda conectada (sem duplicidade) — depende da decisão sobre qual agenda
+- Discador dentro do painel (Twilio Voice) com duração exata das ligações
 - Configurações do tenant editáveis no painel; cadências configuráveis
 - Onboarding automatizado (subcontas/números Twilio, convites)
 - P1 do requisito: recuperação de orçamentos, chamadas perdidas, priorização, relatórios
