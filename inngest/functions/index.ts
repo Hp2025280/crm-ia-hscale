@@ -1,4 +1,5 @@
-import { hello } from "@/inngest/functions/hello";
+import { inboundSmsAlert } from "@/inngest/functions/inbound-sms";
+import { newLead } from "@/inngest/functions/new-lead";
 
-/** Every Inngest function must be listed here to be served at /api/inngest. */
-export const functions = [hello];
+/** Every Inngest function must be registered here (served by /api/inngest). */
+export const functions = [newLead, inboundSmsAlert];

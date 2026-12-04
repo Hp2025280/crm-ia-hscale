@@ -69,16 +69,18 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 - [x] 22 testes de banco (`npm run test:db`): isolamento entre tenants e regras de negócio
 - [x] Tipos gerados (`lib/db/types.ts`)
 
-## Fase 2 — Entrada e saída de SMS (peso ~22%)
+## Fase 2 — Entrada e saída de SMS ✅ (peso ~22%)
 
-- [ ] Webhook Twilio inbound com validação de assinatura
-- [ ] Roteamento de tenant por número `To`; fila de não roteados
-- [ ] Idempotência por `MessageSid`
-- [ ] Porta única de envio `lib/sms/send.ts` (opt-out, humano, IA off, horário, frequência, dedup)
-- [ ] STOP/HELP + descadastro em linguagem natural (EN/PT)
-- [ ] Status callbacks de entrega; falhas em `integration_errors`
-- [ ] Formulário de landing page com consentimento completo (`/api/leads/[source]`)
-- [ ] Simulador local de SMS
+- [x] Webhook Twilio inbound com validação de assinatura (`/api/webhooks/twilio/sms`)
+- [x] Roteamento de tenant por número `To`; fila de não roteados (`unrouted_messages` + `integration_errors`)
+- [x] Idempotência por `MessageSid`
+- [x] Porta única de envio `lib/sms/send.ts` (opt-out, humano, IA off, horário 8h–21h do lead, máx. 3
+      automáticos/24h, dedup). Mensagem bloqueada fica gravada com o motivo.
+- [x] STOP/START/HELP (Advanced Opt-Out da Twilio responde) + descadastro em linguagem natural (EN/PT)
+- [x] Status callbacks de entrega (`/api/webhooks/twilio/status`); falhas em `integration_errors` + alerta
+- [x] Formulário de landing page com consentimento completo (`/api/leads/[key]`, texto legal do servidor)
+- [x] Lead novo → alerta da equipe, tarefa "primeira ligação", SMS de boas-vindas (Inngest)
+- [x] Simulador local de SMS (`/dev/sms`, só com `SMS_PROVIDER=simulator`)
 
 ## Fase 3 — Agente (peso ~25%)
 

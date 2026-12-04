@@ -38,9 +38,16 @@ export const serverEnvSchema = publicEnvSchema.extend({
   ANTHROPIC_MODEL_CONVERSATION: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_MODEL_CLASSIFIER: z.string().default("claude-haiku-5-5"),
 
-  // Twilio (Phase 2)
+  // SMS (Phase 2). "simulator" never calls Twilio (local development only).
+  SMS_PROVIDER: z.enum(["twilio", "simulator"]).default("simulator"),
   TWILIO_ACCOUNT_SID: optionalString,
   TWILIO_AUTH_TOKEN: optionalString,
+  // Public base URL Twilio calls (signature validation and status callbacks). Defaults to
+  // NEXT_PUBLIC_APP_URL; set it to the tunnel URL when testing real SMS locally.
+  TWILIO_WEBHOOK_BASE_URL: z
+    .url()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 
   // Google Calendar OAuth (after MVP)
   GOOGLE_OAUTH_CLIENT_ID: optionalString,
@@ -58,6 +65,18 @@ export const serverEnvSchema = publicEnvSchema.extend({
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/** Rules that involve more than one variable. */
+function crossCheck(env: ServerEnv): string[] {
+  const problems: string[] = [];
+  if (env.SMS_PROVIDER === "twilio" && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN)) {
+    problems.push("  - SMS_PROVIDER=twilio requires TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN");
+  }
+  if (env.NODE_ENV === "production" && env.SMS_PROVIDER !== "twilio") {
+    problems.push("  - SMS_PROVIDER must be twilio in production");
+  }
+  return problems;
+}
+
 export class EnvError extends Error {
   override name = "EnvError";
 }
@@ -73,6 +92,10 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
       `Invalid or missing environment variables:\n${format(result.error)}\n` +
         `Copy .env.example to .env.local and fill in the values (see docs/SETUP.md).`,
     );
+  }
+  const problems = crossCheck(result.data);
+  if (problems.length > 0) {
+    throw new EnvError(`Invalid environment configuration:\n${problems.join("\n")}`);
   }
   return result.data;
 }

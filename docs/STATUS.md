@@ -1,18 +1,20 @@
 # Status — H SCALE
 
-_Última atualização: 2026-12-03_
+_Última atualização: 2026-12-04_
 
 ## Onde paramos
 
-**Fase 1 (Banco multi-tenant) concluída e verificada** (2026-12-03). Progresso estimado:
-**~25% do MVP enxuto** (Fases 0 e 1).
+**Fase 2 (Entrada e saída de SMS) concluída e verificada** (2026-12-04). Progresso estimado:
+**~47% do MVP enxuto** (Fases 0, 1 e 2).
 
-- 3 migrations em `supabase/migrations` (schema, auditoria, RLS), 20 tabelas, todas com RLS.
-- Seed da empresa piloto **High Flow** (`supabase/seed.sql`) com textos e cadência do playbook.
-- `npm run db:reset` aplica tudo do zero; `npm run test:db` roda os 22 testes de banco (precisa do
-  Supabase local rodando); `npm run check` continua sem precisar do Docker.
+- Webhooks Twilio (`/api/webhooks/twilio/sms` e `/status`) com assinatura validada; tenant pelo número `To`.
+- Porta única de envio `lib/sms/send.ts`; STOP/START/HELP e descadastro em linguagem natural (EN/PT).
+- Formulário `/api/leads/[key]` grava consentimento com o texto legal do servidor e dispara o fluxo do
+  lead novo (alerta, tarefa de primeira ligação, SMS de boas-vindas).
+- Simulador local em **http://localhost:3000/dev/sms** (`npm run dev:all`); nada vai para a Twilio.
+- Testes: 49 unitários (`npm run check`) + 37 de banco (`npm run test:db`).
 
-Próxima: **Fase 2 — Entrada e saída de SMS** (começa com plano curto para aprovação).
+Próxima: **Fase 3 — Agente** (começa com plano curto para aprovação).
 
 Obs.: o Docker Desktop às vezes pede a senha do Mac ao abrir ("privileged port mapping"); sem isso o
 Supabase local não sobe.
@@ -41,6 +43,10 @@ Supabase local não sobe.
 | 2026-12-03 | Platform admin (equipe H SCALE vê todos os tenants); papéis owner/manager/agent   | suporte                                                                                                         |
 | 2026-12-03 | Nova org "H SCALE" no Supabase (nuvem)                                            | separar da org "CRM Leads"                                                                                      |
 | 2026-12-03 | Só humano logado confirma agendamento — garantido por trigger no banco            | regra inviolável 4, também contra bugs no código                                                                |
+| 2026-12-04 | Janela 8h–21h (fuso do lead) bloqueia SMS automáticos; resposta manual da equipe passa | TCPA; a equipe responde quem acabou de escrever                                                            |
+| 2026-12-04 | Máx. 3 SMS automáticos por lead em 24h                                            | evitar excesso e reclamação de spam                                                                             |
+| 2026-12-04 | STOP/HELP respondidos pela Twilio (Advanced Opt-Out); o app grava e respeita      | uma só fonte da resposta, sem SMS duplicado                                                                     |
+| 2026-12-04 | Texto de consentimento fica no servidor, versionado (`consent_texts`)             | o formulário não pode alterar o texto legal gravado                                                             |
 
 ## Pendências do Vitor
 
@@ -51,12 +57,12 @@ Supabase local não sobe.
 - [ ] Texto de emergência revisado (está marcado "PENDING REVIEW" no seed).
 - [ ] Telefone comercial da High Flow (`{business_phone}` nos textos de HELP e confirmação).
 - [ ] Criar org **H SCALE** no Supabase + projetos `h-scale-dev` e `h-scale-prod` (SETUP §2).
-- [ ] Criar repositório GitHub privado e me passar a URL.
 - [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
-- [ ] Advogado: texto de consentimento cobrindo **SMS e ligações**.
+- [ ] Advogado: texto de consentimento cobrindo **SMS e ligações** (rascunho `draft-2026-12-04` no seed).
+- [ ] Textos de STOP/HELP no Messaging Service da Twilio (SETUP §5).
 - [ ] Salvar o documento original em `docs/requisitos.md`.
 
 ## Próximos passos
 
-1. Plano curto da Fase 2 (webhook Twilio, porta única de envio, STOP/HELP, formulário com
-   consentimento, simulador local de SMS) para aprovação.
+1. Plano curto da Fase 3 (agente com tool use, qualificação fora do expediente, emergência, handoff
+   para a Júlia) para aprovação.

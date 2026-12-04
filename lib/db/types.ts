@@ -467,14 +467,14 @@ isOneToOne: false
                   ]
                 },"tenant_settings": {
                   Row: {
-                    "business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"faq": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
+                    "business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"consent_texts": NonNullable<Json>,"faq": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
+                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
+                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

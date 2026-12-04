@@ -62,7 +62,16 @@ Copie para o `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` (API URL), `NEXT_PUBLIC_SU
    opt-in com o link da landing page e do texto de consentimento, mensagens de HELP/STOP).
    Em modelo multi-tenant, cada empresa cliente normalmente precisa do próprio Brand — confirmar com a
    Twilio se vamos usar subcontas ou o programa ISV.
-4. Por cliente: um Messaging Service e números exclusivos (configurados pelo app na Fase 2).
+4. Por cliente: um Messaging Service e números exclusivos. Cadastre o número em `phone_numbers`
+   (com `twilio_messaging_service_sid`) — por enquanto via seed/SQL.
+5. No Messaging Service → Integration → **Incoming messages: "Send a webhook"** →
+   `https://<domínio>/api/webhooks/twilio/sms` (POST). O status de entrega o app pede em cada envio.
+6. Messaging Service → Opt-Out Management (**Advanced Opt-Out**): revise os textos de STOP, START e
+   HELP (HELP com nome da empresa e telefone comercial). O app grava o opt-out, mas quem responde é a Twilio.
+7. `.env.local`: `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`. Para testar com
+   SMS real no computador, exponha o `localhost:3000` com um túnel (ex.: ngrok) e coloque a URL pública
+   em `TWILIO_WEBHOOK_BASE_URL` — a assinatura é validada contra essa URL.
+8. Sem Twilio: deixe `SMS_PROVIDER=simulator` e use http://localhost:3000/dev/sms.
 
 ## 6. Google Cloud (depois do MVP — Calendar adiado)
 

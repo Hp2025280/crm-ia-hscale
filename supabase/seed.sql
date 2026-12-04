@@ -114,6 +114,14 @@ values (
   '{"start": "08:00", "end": "21:00"}'::jsonb
 );
 
+-- Consent text (DRAFT: pending legal review before go-live). Must cover texts and calls.
+update public.tenant_settings
+set consent_texts = jsonb_build_object(
+  'draft-2026-12-04',
+  'By checking this box, I agree to receive text messages and phone calls from High Flow about my HVAC request at the phone number provided, including messages sent using automated technology. Consent is not a condition of purchase. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.'
+)
+where tenant_id = '00000000-0000-4000-8000-000000000001';
+
 -- DEV ONLY fixture number (555-01xx is reserved for fiction). No Twilio SIDs.
 insert into public.phone_numbers (id, tenant_id, e164, is_active)
 values ('00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000001',

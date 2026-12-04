@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/db/types";
 
@@ -69,6 +69,29 @@ export function must<T>(result: { data: T; error: unknown }): NonNullable<T> {
   return result.data;
 }
 
+/** Valid tenant settings: Mon-Fri 08:00-15:00 New York, quiet hours 08:00-21:00. */
+export const TEST_SETTINGS = {
+  business_hours: {
+    timezone: "America/New_York",
+    weekly: {
+      mon: [{ start: "08:00", end: "15:00" }],
+      tue: [{ start: "08:00", end: "15:00" }],
+      wed: [{ start: "08:00", end: "15:00" }],
+      thu: [{ start: "08:00", end: "15:00" }],
+      fri: [{ start: "08:00", end: "15:00" }],
+      sat: [],
+      sun: [],
+    },
+  },
+  quiet_hours: { start: "08:00", end: "21:00" },
+  templates: {
+    welcome_in_hours: "Hi {first_name}, welcome. Reply STOP to opt out.",
+    welcome_after_hours: "Hi {first_name}, we are closed. Reply STOP to opt out.",
+    opt_out_confirmation: "You are unsubscribed. Reply START to resubscribe.",
+  },
+  consent_texts: { "test-v1": "I agree to receive texts and calls (test)." },
+};
+
 /** A tenant with one row in every tenant-scoped table. */
 export async function createTenantFixture(admin: Db, name: string) {
   const tenant = must(
@@ -80,7 +103,13 @@ export async function createTenantFixture(admin: Db, name: string) {
   );
   const tenantId = tenant.id;
 
-  must(await admin.from("tenant_settings").insert({ tenant_id: tenantId }).select().single());
+  must(
+    await admin
+      .from("tenant_settings")
+      .insert({ tenant_id: tenantId, ...TEST_SETTINGS })
+      .select()
+      .single(),
+  );
 
   const businessNumber = randomPhone();
   must(
@@ -90,12 +119,25 @@ export async function createTenantFixture(admin: Db, name: string) {
       .select()
       .single(),
   );
+  const formKey = `test-key-${randomUUID()}`;
   const source = must(
     await admin
       .from("lead_sources")
-      .insert({ tenant_id: tenantId, slug: "form", name: "Form", kind: "web_form" })
+      .insert({
+        tenant_id: tenantId,
+        slug: "form",
+        name: "Form",
+        kind: "web_form",
+        public_key_hash: createHash("sha256").update(formKey).digest("hex"),
+      })
       .select()
       .single(),
+  );
+  must(
+    await admin
+      .from("lead_sources")
+      .insert({ tenant_id: tenantId, slug: "inbound-sms", name: "SMS", kind: "sms_inbound" })
+      .select(),
   );
 
   const leadPhone = randomPhone();
@@ -232,6 +274,7 @@ export async function createTenantFixture(admin: Db, name: string) {
     tenantId,
     businessNumber,
     leadPhone,
+    formKey,
     lead,
     conversation,
     message,
