@@ -52,6 +52,11 @@ Copie para o `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` (API URL), `NEXT_PUBLIC_SU
 3. Crie uma API key para dev e outra para prod → `ANTHROPIC_API_KEY`.
 4. Modelos: `claude-sonnet-5-5` (conversa) e `claude-haiku-5-5` (classificação) — confirmados na
    documentação oficial em 2026-11-05.
+5. Coloque a chave de dev em `.env.local` (`ANTHROPIC_API_KEY=...`). **Nunca mande a chave pelo chat.**
+   Sem chave o sistema funciona, mas a IA não responde (fica registrado em `integration_errors`);
+   emergência por palavra-chave e alertas continuam.
+6. Teste: `npm run test:ai` (7 conversas reais, custa centavos) e o simulador `/dev/sms` fora do
+   horário comercial.
 
 ## 5. Twilio (Fase 2)
 

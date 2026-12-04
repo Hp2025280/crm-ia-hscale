@@ -82,18 +82,19 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 - [x] Lead novo → alerta da equipe, tarefa "primeira ligação", SMS de boas-vindas (Inngest)
 - [x] Simulador local de SMS (`/dev/sms`, só com `SMS_PROVIDER=simulator`)
 
-## Fase 3 — Agente (peso ~25%)
+## Fase 3 — Agente ✅ (peso ~25%)
 
-- [ ] Prompt por tenant (config no prompt, com prompt caching)
-- [ ] Loop de tool use com `@anthropic-ai/sdk`
-- [ ] Tools: get_lead_context, update_lead_fields, check_service_area, request_appointment,
-      request_appointment_change, handoff_to_human, schedule_callback, mark_opt_out
-- [ ] Qualificação sem repetir perguntas; checagem de serviço e ZIP antes de propor agendamento
-- [ ] Detecção de emergência determinística + Haiku; texto fixo; alerta humano
-- [ ] Handoff com resumo; IA para até reativação
-- [ ] Auditoria em `ai_runs`
-- [ ] Debounce e concorrência por conversa (Inngest)
-- [ ] Suíte de conversas de teste (manipulação, fora de escopo, português)
+- [x] Prompt por tenant (parte fixa em cache; contexto do lead fora do cache) — `lib/ai/prompt.ts`
+- [x] Loop de tool use com `@anthropic-ai/sdk` 1.17.0 (sem framework) — `lib/ai/agent.ts`
+- [x] Tools: get_lead_context, update_lead_fields, check_service_area, request_appointment,
+      request_appointment_change, handoff_to_human, schedule_callback, mark_opt_out — `lib/ai/tools.ts`
+- [x] Qualificação sem repetir perguntas; ZIP verificado antes de registrar pedido de visita
+- [x] Emergência: palavras-chave determinísticas + Haiku; texto fixo; alerta SMS imediato; humano assume
+- [x] Trava final: resposta com preço, confirmação de horário ou nome de pessoa não sai; vai para a Júlia
+- [x] Handoff com resumo + tarefa de retorno no próximo expediente; IA para até reativação
+- [x] Auditoria em `ai_runs` (conversa e classificação)
+- [x] Debounce de 20s e uma execução por conversa (Inngest `ai-reply`)
+- [x] Suíte de conversas reais (`npm run test:ai`) — roda quando houver `ANTHROPIC_API_KEY`
 
 ## Fase 4 — Painel mínimo (peso ~13%)
 

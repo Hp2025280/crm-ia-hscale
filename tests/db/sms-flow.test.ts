@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { adminClient, assertLocalDatabase, createTenantFixture, must, randomPhone, type Db } from "./helpers";
+import {
+  adminClient,
+  assertLocalDatabase,
+  createTenantFixture,
+  must,
+  randomPhone,
+  type Db,
+} from "./helpers";
 
 // Inngest is not running in tests: capture the events instead.
 const sent: { name: string; data: unknown }[] = [];
@@ -60,7 +67,12 @@ describe("inbound SMS", () => {
     expect(sent.map((e) => e.name)).toEqual(["sms/inbound.received"]);
 
     const lead = must(
-      await db.from("leads").select("id, last_inbound_at").eq("tenant_id", t.tenantId).eq("phone", phone).single(),
+      await db
+        .from("leads")
+        .select("id, last_inbound_at")
+        .eq("tenant_id", t.tenantId)
+        .eq("phone", phone)
+        .single(),
     );
     expect(lead.last_inbound_at).not.toBeNull();
   });
@@ -77,14 +89,21 @@ describe("inbound SMS", () => {
   it("an unknown destination number goes to unrouted messages, without any reply", async () => {
     const payload = { MessageSid: sid(), From: randomPhone(), To: "+16175559999", Body: "hello" };
     expect(await handleInboundSms(db, payload)).toEqual({ outcome: "unrouted" });
-    const rows = must(await db.from("unrouted_messages").select("id").eq("twilio_sid", payload.MessageSid));
+    const rows = must(
+      await db.from("unrouted_messages").select("id").eq("twilio_sid", payload.MessageSid),
+    );
     expect(rows).toHaveLength(1);
     expect(sent).toEqual([]);
   });
 
   it("STOP opts out; automated texts are then blocked; START opts back in", async () => {
     const phone = randomPhone();
-    const stop = await handleInboundSms(db, { MessageSid: sid(), From: phone, To: t.businessNumber, Body: "STOP" });
+    const stop = await handleInboundSms(db, {
+      MessageSid: sid(),
+      From: phone,
+      To: t.businessNumber,
+      Body: "STOP",
+    });
     expect(stop).toMatchObject({ keyword: "stop" });
     if (stop.outcome !== "recorded") throw new Error("expected recorded");
     expect(sent).toEqual([]); // keywords never reach the AI
@@ -99,7 +118,12 @@ describe("inbound SMS", () => {
     });
     expect(blocked).toMatchObject({ status: "blocked", reason: "opted_out" });
 
-    await handleInboundSms(db, { MessageSid: sid(), From: phone, To: t.businessNumber, Body: "START" });
+    await handleInboundSms(db, {
+      MessageSid: sid(),
+      From: phone,
+      To: t.businessNumber,
+      Body: "START",
+    });
     const after = await sendSms(db, {
       tenantId: t.tenantId,
       leadId: stop.leadId,
@@ -132,7 +156,12 @@ describe("inbound SMS", () => {
     expect(outbound).toEqual([{ template_key: "opt_out_confirmation", status: "sent" }]);
 
     const conversation = must(
-      await db.from("conversations").select("state").eq("tenant_id", t.tenantId).eq("lead_id", result.leadId).single(),
+      await db
+        .from("conversations")
+        .select("state")
+        .eq("tenant_id", t.tenantId)
+        .eq("lead_id", result.leadId)
+        .single(),
     );
     expect(conversation.state).toBe("opted_out");
   });
@@ -165,7 +194,13 @@ describe("send gate", () => {
     });
     expect(result).toMatchObject({ status: "blocked", reason: "quiet_hours" });
 
-    const row = must(await db.from("messages").select("status, blocked_reason").eq("id", result.messageId).single());
+    const row = must(
+      await db
+        .from("messages")
+        .select("status, blocked_reason")
+        .eq("id", result.messageId)
+        .single(),
+    );
     expect(row).toEqual({ status: "blocked", blocked_reason: "quiet_hours" });
   });
 
@@ -210,26 +245,40 @@ describe("send gate", () => {
         .select(),
     );
     const base = { tenantId: t.tenantId, leadId, body: "x", now: NOON_NY };
-    expect(await sendSms(db, { ...base, purpose: "ai_reply", dedupKey: randomUUID() })).toMatchObject({
+    expect(
+      await sendSms(db, { ...base, purpose: "ai_reply", dedupKey: randomUUID() }),
+    ).toMatchObject({
       reason: "human_control",
     });
-    expect(await sendSms(db, { ...base, purpose: "automated", dedupKey: randomUUID() })).toMatchObject({
+    expect(
+      await sendSms(db, { ...base, purpose: "automated", dedupKey: randomUUID() }),
+    ).toMatchObject({
       reason: "human_control",
     });
-    expect((await sendSms(db, { ...base, purpose: "human", dedupKey: randomUUID() })).status).toBe("sent");
+    expect((await sendSms(db, { ...base, purpose: "human", dedupKey: randomUUID() })).status).toBe(
+      "sent",
+    );
   });
 
   it("the AI switch blocks AI replies only", async () => {
     const other = await createTenantFixture(db, "AiOff");
     must(await db.from("tenants").update({ ai_enabled: false }).eq("id", other.tenantId).select());
     const lead = must(
-      await db.from("leads").insert({ tenant_id: other.tenantId, phone: randomPhone() }).select("id").single(),
+      await db
+        .from("leads")
+        .insert({ tenant_id: other.tenantId, phone: randomPhone() })
+        .select("id")
+        .single(),
     );
     const base = { tenantId: other.tenantId, leadId: lead.id, body: "x", now: NOON_NY };
-    expect(await sendSms(db, { ...base, purpose: "ai_reply", dedupKey: randomUUID() })).toMatchObject({
+    expect(
+      await sendSms(db, { ...base, purpose: "ai_reply", dedupKey: randomUUID() }),
+    ).toMatchObject({
       reason: "ai_disabled",
     });
-    expect((await sendSms(db, { ...base, purpose: "automated", dedupKey: randomUUID() })).status).toBe("sent");
+    expect(
+      (await sendSms(db, { ...base, purpose: "automated", dedupKey: randomUUID() })).status,
+    ).toBe("sent");
   });
 });
 
@@ -244,7 +293,12 @@ describe("lead form", () => {
   };
 
   it("rejects an unknown form key", async () => {
-    const result = await handleLeadForm(db, { key: "nope", payload: valid, ip: null, userAgent: null });
+    const result = await handleLeadForm(db, {
+      key: "nope",
+      payload: valid,
+      ip: null,
+      userAgent: null,
+    });
     expect(result).toMatchObject({ ok: false, status: 404 });
   });
 
@@ -324,7 +378,9 @@ describe("delivery status callbacks", () => {
     expect(
       await handleStatusCallback(db, { MessageSid: result.providerSid, MessageStatus: "sent" }),
     ).toBe("ignored");
-    const row = must(await db.from("messages").select("status, delivered_at").eq("id", result.messageId).single());
+    const row = must(
+      await db.from("messages").select("status, delivered_at").eq("id", result.messageId).single(),
+    );
     expect(row.status).toBe("delivered");
     expect(row.delivered_at).not.toBeNull();
 

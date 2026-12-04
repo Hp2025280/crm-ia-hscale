@@ -104,4 +104,5 @@ npm run db:reset    # recria o banco local aplicando migrations + seed
 npm run db:types    # regenera lib/db/types.ts
 npm run check       # typecheck + lint + testes unitários (sem Docker)
 npm run test:db     # testes de RLS e constraints no Supabase local (tests/db)
+npm run test:ai     # conversas com a IA real (custa centavos; precisa de ANTHROPIC_API_KEY)
 ```

@@ -50,7 +50,9 @@ describe("SMS provider rules", () => {
     expect(parseServerEnv(valid).SMS_PROVIDER).toBe("simulator");
   });
   it("requires Twilio credentials when SMS_PROVIDER=twilio", () => {
-    expect(() => parseServerEnv({ ...valid, SMS_PROVIDER: "twilio" })).toThrow(/TWILIO_ACCOUNT_SID/);
+    expect(() => parseServerEnv({ ...valid, SMS_PROVIDER: "twilio" })).toThrow(
+      /TWILIO_ACCOUNT_SID/,
+    );
   });
   it("refuses the simulator in production", () => {
     expect(() => parseServerEnv({ ...valid, NODE_ENV: "production" })).toThrow(

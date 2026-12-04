@@ -16,10 +16,12 @@ describe("compliance keywords", () => {
     (body) => expect(exactKeyword(body)).toBe("stop"),
   );
 
-  it.each([["START", "start"], ["unstop", "start"], ["HELP", "help"], ["info", "help"]] as const)(
-    "%s -> %s",
-    (body, expected) => expect(exactKeyword(body)).toBe(expected),
-  );
+  it.each([
+    ["START", "start"],
+    ["unstop", "start"],
+    ["HELP", "help"],
+    ["info", "help"],
+  ] as const)("%s -> %s", (body, expected) => expect(exactKeyword(body)).toBe(expected));
 
   it.each(["Yes", "stop by tomorrow?", "my AC won't stop running", "Can you help me?"])(
     "%s is not a keyword",
@@ -71,14 +73,20 @@ describe("phone numbers", () => {
 
 describe("templates", () => {
   it("fills placeholders and defaults the first name", () => {
-    expect(renderTemplate("Hi {first_name}, thanks.", { first_name: "Ana" })).toBe("Hi Ana, thanks.");
-    expect(renderTemplate("Hi {first_name}, thanks.", { first_name: null })).toBe("Hi there, thanks.");
+    expect(renderTemplate("Hi {first_name}, thanks.", { first_name: "Ana" })).toBe(
+      "Hi Ana, thanks.",
+    );
+    expect(renderTemplate("Hi {first_name}, thanks.", { first_name: null })).toBe(
+      "Hi there, thanks.",
+    );
   });
   it("never renders with a missing value", () => {
     expect(() => renderTemplate("Confirmed for {date}", {})).toThrow(TemplateError);
   });
   it("refuses templates pending review", () => {
-    expect(() => getTemplate({ emergency: "PENDING REVIEW - x" }, "emergency")).toThrow(/pending review/);
+    expect(() => getTemplate({ emergency: "PENDING REVIEW - x" }, "emergency")).toThrow(
+      /pending review/,
+    );
     expect(() => getTemplate({}, "missing")).toThrow(/not configured/);
   });
 });
@@ -106,7 +114,9 @@ describe("quiet hours (lead local time)", () => {
   });
   it("uses the lead's timezone, not the server's", () => {
     // 17:30 UTC = 12:30 New York but 09:30 Los Angeles; 13:30 UTC = 05:30 Los Angeles.
-    expect(isWithinQuietHoursWindow(new Date("2026-12-04T13:30:00Z"), "America/Los_Angeles", quiet)).toBe(false);
+    expect(
+      isWithinQuietHoursWindow(new Date("2026-12-04T13:30:00Z"), "America/Los_Angeles", quiet),
+    ).toBe(false);
     expect(isWithinQuietHoursWindow(new Date("2026-12-04T13:30:00Z"), NY, quiet)).toBe(true);
   });
   it("finds the next opening (08:00 next morning)", () => {

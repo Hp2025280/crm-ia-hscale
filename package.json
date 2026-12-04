@@ -20,9 +20,11 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > lib/db/types.ts",
-    "test:db": "vitest run --config vitest.db.config.mts"
+    "test:db": "vitest run --config vitest.db.config.mts",
+    "test:ai": "vitest run --config vitest.ai.config.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@base-ui/react": "1.9.0",
     "@sentry/core": "11.11.0",
     "@sentry/nextjs": "11.11.0",

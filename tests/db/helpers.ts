@@ -83,8 +83,16 @@ export const TEST_SETTINGS = {
       sun: [],
     },
   },
+  services: [
+    { key: "repair", name: "Repair", questions: ["Is your system completely down?"] },
+    { key: "maintenance", name: "Maintenance", questions: ["When was your last service?"] },
+  ],
+  service_zips: ["02101", "02134"],
+  faq: [{ topic: "prices_and_fees", answer: "Do not mention any price." }],
+  tone: "Friendly and short.",
   quiet_hours: { start: "08:00", end: "21:00" },
   templates: {
+    emergency: "Test emergency text: leave the home and call 911.",
     welcome_in_hours: "Hi {first_name}, welcome. Reply STOP to opt out.",
     welcome_after_hours: "Hi {first_name}, we are closed. Reply STOP to opt out.",
     opt_out_confirmation: "You are unsubscribed. Reply START to resubscribe.",
