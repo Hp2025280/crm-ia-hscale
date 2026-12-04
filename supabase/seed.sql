@@ -8,7 +8,6 @@
 --   * business days/hours (Julia 8:00-15:00 confirmed; days TBD)
 --   * service ZIP codes (empty = the AI cannot confirm the area and hands off to a human)
 --   * fees/prices: the AI must not mention any value until Richard confirms
---   * emergency text: needs review before go-live
 
 insert into public.tenants (id, name, slug, timezone, status, ai_enabled)
 values ('00000000-0000-4000-8000-000000000001', 'High Flow', 'high-flow', 'America/New_York',
@@ -97,6 +96,7 @@ values (
    }'::jsonb,
 
   -- Fixed, reviewed texts. Placeholders in {braces}. The AI never writes these.
+  -- emergency: approved by Vitor on 2026-12-04.
   '{
      "welcome_in_hours": "Hi {first_name}, this is the High Flow team. Thanks for reaching out about your HVAC system. We''ll try to call you shortly. If another time works better, just reply here. Reply STOP to opt out.",
      "welcome_after_hours": "Hi {first_name}, thanks for contacting High Flow. Our office is currently closed. We''ll follow up during our next business hours. You can reply here with details about your HVAC issue. Reply STOP to opt out.",
@@ -108,7 +108,7 @@ values (
      "help": "High Flow: HVAC service requests by text. Call {business_phone} for help. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out.",
      "opt_out_confirmation": "You are unsubscribed from High Flow texts and will not receive more messages. Reply START to resubscribe.",
      "opt_in_confirmation": "You are resubscribed to High Flow texts. Reply STOP to opt out.",
-     "emergency": "PENDING REVIEW - If you smell gas, see smoke or sparks, or your carbon monoxide alarm is sounding, leave the home now and call 911 or your gas utility from a safe place. Do not touch switches or equipment. We have alerted our team."
+     "emergency": "High Flow safety alert: If you smell gas, see smoke, sparks or fire, or a carbon monoxide alarm is sounding, get everyone out of the home now. From outside, call 911 and your gas company. Do not use light switches or open flames. Our team has been alerted."
    }'::jsonb,
 
   '{"start": "08:00", "end": "21:00"}'::jsonb

@@ -12,8 +12,8 @@ _Última atualização: 2026-12-04_
 - Trava final impede SMS da IA com preço, confirmação de horário ou nome de pessoa.
 - Testes: 84 unitários + 50 de banco + **7 conversas com a IA real passando** (`npm run test:ai`,
   ~US$ 0,03 por rodada; ~3s por resposta + 20s de agrupamento).
-- Verificado no simulador: emergência por palavra-chave → alerta + humano assume (texto de
-  emergência não sai enquanto estiver "PENDING REVIEW").
+- Verificado no simulador: emergência por palavra-chave → texto de segurança aprovado + alerta +
+  humano assume.
 
 Próxima: **Fase 4 — Painel mínimo** (começa com plano curto para aprovação).
 
@@ -51,6 +51,7 @@ Supabase local não sobe.
 | 2026-12-04 | Sonnet 5.5 com esforço "low" e fallback automático; Haiku 5.5 classifica               | SMS curto precisa de resposta rápida; recusa de segurança não deixa o lead sem resposta                         |
 | 2026-12-04 | Sem ZIPs cadastrados a IA não registra pedido de visita; coleta endereço e passa       | regra: nunca inventar área atendida                                                                             |
 | 2026-12-04 | Texto de emergência "PENDING REVIEW" → nada é enviado ao lead, só alerta               | o modelo nunca redige orientação de segurança                                                                   |
+| 2026-12-04 | Texto de emergência aprovado pelo Vitor (sair de casa, ligar 911 e companhia de gás)   | lead que escreve para a empresa muitas vezes não percebe que é emergência                                       |
 | 2026-12-04 | Texto de consentimento fica no servidor, versionado (`consent_texts`)                  | o formulário não pode alterar o texto legal gravado                                                             |
 
 ## Pendências do Vitor
@@ -59,7 +60,6 @@ Supabase local não sobe.
 - [ ] **Qual agenda conectar**: Housecall Pro (que a High Flow já usa) ou Google Calendar? E se entra no
       MVP ou logo depois.
 - [ ] ZIP codes atendidos pela High Flow (sem eles a IA não confirma área e passa para a Júlia).
-- [ ] **Texto de emergência revisado** (está "PENDING REVIEW"; até aprovar, o lead não recebe texto de segurança — só a equipe é alertada).
 - [ ] Telefone comercial da High Flow (`{business_phone}` nos textos de HELP e confirmação).
 - [ ] Criar org **H SCALE** no Supabase + projetos `h-scale-dev` e `h-scale-prod` (SETUP §2).
 - [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
