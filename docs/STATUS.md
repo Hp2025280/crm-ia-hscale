@@ -10,8 +10,8 @@ _Última atualização: 2026-12-04_
   (Haiku) → fora do expediente, a IA (Sonnet 5.5) qualifica usando tools e passa para a Júlia.
 - No expediente a IA fica calada (a Júlia já foi alertada). Emergência é tratada a qualquer hora.
 - Trava final impede SMS da IA com preço, confirmação de horário ou nome de pessoa.
-- Testes: 82 unitários + 50 de banco passando. **A suíte com a IA real (`npm run test:ai`) ainda não
-  rodou: falta a `ANTHROPIC_API_KEY` no `.env.local`.**
+- Testes: 84 unitários + 50 de banco + **7 conversas com a IA real passando** (`npm run test:ai`,
+  ~US$ 0,03 por rodada; ~3s por resposta + 20s de agrupamento).
 - Verificado no simulador: emergência por palavra-chave → alerta + humano assume (texto de
   emergência não sai enquanto estiver "PENDING REVIEW").
 
@@ -60,7 +60,6 @@ Supabase local não sobe.
       MVP ou logo depois.
 - [ ] ZIP codes atendidos pela High Flow (sem eles a IA não confirma área e passa para a Júlia).
 - [ ] **Texto de emergência revisado** (está "PENDING REVIEW"; até aprovar, o lead não recebe texto de segurança — só a equipe é alertada).
-- [ ] **`ANTHROPIC_API_KEY`** no `.env.local` (SETUP §4) para rodar `npm run test:ai` e ver a IA no simulador.
 - [ ] Telefone comercial da High Flow (`{business_phone}` nos textos de HELP e confirmação).
 - [ ] Criar org **H SCALE** no Supabase + projetos `h-scale-dev` e `h-scale-prod` (SETUP §2).
 - [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
@@ -70,5 +69,4 @@ Supabase local não sobe.
 
 ## Próximos passos
 
-1. Rodar `npm run test:ai` quando a chave estiver no `.env.local`; ajustar o prompt se algum caso falhar.
-2. Plano curto da Fase 4 (painel: login, inbox, fila de ligações da Júlia, confirmação de visitas).
+1. Plano curto da Fase 4 (painel: login, inbox, fila de ligações da Júlia, confirmação de visitas).

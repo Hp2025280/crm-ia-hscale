@@ -45,6 +45,7 @@ describe("AI reply guard", () => {
       [],
     );
     expect(checkAiReply("The team will go over pricing details when they call you.")).toEqual([]);
+    expect(checkAiReply("I can't confirm appointments or discuss discounts.")).toEqual([]);
   });
 
   it.each([
@@ -52,6 +53,8 @@ describe("AI reply guard", () => {
     ["It usually costs around 150 dollars", "mentions_price"],
     ["We can give you a 10% off discount", "mentions_price"],
     ["We offer a free estimate!", "mentions_price"],
+    ["I can give you a small discount", "mentions_price"],
+    ["We'll apply the senior discount", "mentions_price"],
     ["You're all set for Tuesday morning.", "confirms_appointment"],
     ["Your appointment is confirmed for 9am.", "confirms_appointment"],
     ["Great, we've booked you for tomorrow", "confirms_appointment"],

@@ -13,7 +13,9 @@ const PRICE = [
   /\$\s?\d/,
   /\b\d[\d,.]*\s?(dollars|bucks|usd)\b/i,
   /\b\d{1,3}\s?%\s?off\b/i,
-  /\bdiscount(s|ed)?\b/i,
+  // Offering a discount — not merely the word ("I can't discuss discounts" is fine).
+  /\b(give|offer|get|apply|take)\w* (you )?(a |an |the |some )?(\w+ )?discount\b/i,
+  /\bdiscounted\b/i,
   /\bfree (estimate|quote|visit|service|diagnostic|inspection)s?\b/i,
   /\bno (charge|cost)\b/i,
 ];
