@@ -1,21 +1,26 @@
 # Status — H SCALE
 
-_Última atualização: 2026-12-04_
+_Última atualização: 2026-12-07_
 
 ## Onde paramos
 
-**Fase 3 (Agente) concluída** (2026-12-04). Progresso estimado: **~72% do MVP enxuto** (Fases 0–3).
+**Fase 4a (Painel essencial) concluída** (2026-12-07). Progresso estimado: **~82% do MVP enxuto**
+(Fases 0–3 + 4a).
 
-- Lead manda SMS → espera 20s (agrupa mensagens) → emergência por palavra-chave → classificação
-  (Haiku) → fora do expediente, a IA (Sonnet 5.5) qualifica usando tools e passa para a Júlia.
-- No expediente a IA fica calada (a Júlia já foi alertada). Emergência é tratada a qualquer hora.
-- Trava final impede SMS da IA com preço, confirmação de horário ou nome de pessoa.
-- Testes: 84 unitários + 50 de banco + **7 conversas com a IA real passando** (`npm run test:ai`,
-  ~US$ 0,03 por rodada; ~3s por resposta + 20s de agrupamento).
-- Verificado no simulador: emergência por palavra-chave → texto de segurança aprovado + alerta +
-  humano assume.
+- Painel H SCALE com o visual do Plenum, em inglês ou português (botão na barra lateral).
+- Login por e-mail e senha; equipe entra só por convite do dono (cadastro público desligado).
+- **Meu Dia:** fila de ligações (Ligar → resultado; registra a 1ª tentativa humana), alertas,
+  conversas esperando a equipe e pedidos de visita.
+- **Leads:** funil por estágio, busca e ficha com dados editáveis, notas, qualificação, histórico e
+  consentimento. **Conversa SMS em tempo real**: responder (pela porta única), assumir, devolver
+  para a IA.
+- **Agenda:** humano confirma data/hora/técnico → SMS de confirmação sai na hora (texto sem
+  `{business_phone}`: "just reply to this message").
+- Testes: 92 unitários + 55 de banco passando. Verificado no navegador: login, ligação, envio
+  manual, confirmação de visita (SMS + quem confirmou), convite → senha → painel, troca de idioma.
 
-Próxima: **Fase 4 — Painel mínimo** (começa com plano curto para aprovação).
+Próxima: **Fase 5 — Follow-ups e lembretes** (cadência do playbook) ou **4b** (tela de falhas,
+dashboard). Plano curto antes de começar.
 
 Obs.: o Docker Desktop às vezes pede a senha do Mac ao abrir ("privileged port mapping"); sem isso o
 Supabase local não sobe.
@@ -53,6 +58,11 @@ Supabase local não sobe.
 | 2026-12-04 | Texto de emergência "PENDING REVIEW" → nada é enviado ao lead, só alerta               | o modelo nunca redige orientação de segurança                                                                   |
 | 2026-12-04 | Texto de emergência aprovado pelo Vitor (sair de casa, ligar 911 e companhia de gás)   | lead que escreve para a empresa muitas vezes não percebe que é emergência                                       |
 | 2026-12-04 | Texto de consentimento fica no servidor, versionado (`consent_texts`)                  | o formulário não pode alterar o texto legal gravado                                                             |
+| 2026-12-07 | Front Plenum usado como especificação; telas reconstruídas no nosso app                | o Plenum guarda o CRM num JSON único, sem RLS e com SMS sem as travas                                           |
+| 2026-12-07 | Painel chama-se H SCALE; idioma EN/PT por botão (cookie)                               | produto multi-tenant; equipe nos EUA, Vitor em português                                                        |
+| 2026-12-07 | Qualquer membro logado confirma visita; equipe só por convite do dono                  | MVP simples; cadastro aberto deixaria qualquer um criar conta                                                   |
+| 2026-12-07 | Responder manualmente tira a conversa da IA (vira "Equipe respondendo")                | evita a IA e a atendente responderem o mesmo lead ao mesmo tempo                                                |
+| 2026-12-07 | SMS de confirmação sem telefone comercial ("just reply to this message")               | telefone da High Flow ainda não informado                                                                       |
 
 ## Pendências do Vitor
 
@@ -60,7 +70,8 @@ Supabase local não sobe.
 - [ ] **Qual agenda conectar**: Housecall Pro (que a High Flow já usa) ou Google Calendar? E se entra no
       MVP ou logo depois.
 - [ ] ZIP codes atendidos pela High Flow (sem eles a IA não confirma área e passa para a Júlia).
-- [ ] Telefone comercial da High Flow (`{business_phone}` nos textos de HELP e confirmação).
+- [ ] Telefone comercial da High Flow (`{business_phone}` no texto de HELP).
+- [ ] E-mails reais da equipe da High Flow (para convidar pela tela Equipe quando o painel estiver na nuvem).
 - [ ] Criar org **H SCALE** no Supabase + projetos `h-scale-dev` e `h-scale-prod` (SETUP §2).
 - [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
 - [ ] Advogado: texto de consentimento cobrindo **SMS e ligações** (rascunho `draft-2026-12-04` no seed).
@@ -69,4 +80,6 @@ Supabase local não sobe.
 
 ## Próximos passos
 
-1. Plano curto da Fase 4 (painel: login, inbox, fila de ligações da Júlia, confirmação de visitas).
+1. Escolher a próxima: Fase 5 (cadência automática do playbook + lembrete da visita) ou 4b (tela de
+   falhas/não entregues, dashboard).
+2. Projetos Supabase na nuvem + Vercel para a equipe da High Flow testar o painel.

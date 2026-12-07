@@ -103,7 +103,7 @@ values (
      "day0_followup": "Hi {first_name}, Julia from High Flow again. Still having trouble with your system? Reply with a good time and I''ll call you.",
      "day3_check_in": "Hi {first_name}, just checking whether you still need help with your HVAC system. Would you like us to find a time for a visit?",
      "day7_close": "Hi {first_name}, I''ll close your request for now. If you still need help, just reply here and we''ll be happy to assist.",
-     "appointment_confirmed": "Hi {first_name}, your High Flow appointment is confirmed for {date}, between {start} and {end}, at {address}. If you need to reschedule, please reply or call {business_phone}. Thank you!",
+     "appointment_confirmed": "Hi {first_name}, your High Flow appointment is confirmed for {date}, between {start} and {end}, at {address}. If you need to reschedule, just reply to this message. Thank you!",
      "appointment_reminder": "Hi {first_name}, a quick reminder of your High Flow appointment tomorrow between {start} and {end}. Please let us know if anything has changed or if there are special access instructions.",
      "help": "High Flow: HVAC service requests by text. Call {business_phone} for help. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out.",
      "opt_out_confirmation": "You are unsubscribed from High Flow texts and will not receive more messages. Reply START to resubscribe.",
@@ -137,3 +137,34 @@ values
    'inbound-sms', 'Inbound SMS', 'sms_inbound', null),
   ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000001',
    'manual', 'Manual entry', 'manual', null);
+
+-- DEV ONLY panel users (local database only; production users are invited from the Team page).
+--   owner@highflow.test / FzU3Z5A-6ioJ   (owner)
+--   agent@highflow.test / 9El5Nb5b-ut-   (agent)
+insert into auth.users
+  (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+   confirmation_token, recovery_token, email_change_token_new, email_change)
+values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-000000000301',
+   'authenticated', 'authenticated', 'owner@highflow.test',
+   extensions.crypt('FzU3Z5A-6ioJ', extensions.gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-000000000302',
+   'authenticated', 'authenticated', 'agent@highflow.test',
+   extensions.crypt('9El5Nb5b-ut-', extensions.gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       now(), now(), now()
+from auth.users u
+where u.id in ('00000000-0000-4000-8000-000000000301', '00000000-0000-4000-8000-000000000302');
+
+insert into public.memberships (tenant_id, user_id, role, display_name, receives_alerts)
+values
+  ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000301',
+   'owner', 'Vitor (dev)', false),
+  ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000302',
+   'agent', 'Julia (dev)', false);

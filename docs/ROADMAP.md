@@ -96,16 +96,32 @@ emergência com texto fixo, handoff, idempotência, auditoria, isolamento entre 
 - [x] Debounce de 20s e uma execução por conversa (Inngest `ai-reply`)
 - [x] Suíte de conversas reais (`npm run test:ai`) — roda quando houver `ANTHROPIC_API_KEY`
 
-## Fase 4 — Painel mínimo (peso ~13%)
+## Fase 4a — Painel essencial ✅ (peso ~10%)
 
-- [ ] Login (Supabase Auth) + `proxy.ts`
-- [ ] Inbox em tempo real; assumir/devolver conversa; responder manualmente
-- [ ] Fila de ligações da atendente: botão "Ligar" (registra início) + resultado (atendeu, não
-      atendeu, caixa postal…); alertas (painel + SMS no celular da equipe)
-- [ ] Lista de leads com origem, estágio, próxima ação e histórico
-- [ ] Fila de solicitações de agendamento: confirmar data/hora (dispara SMS de confirmação + lembrete)
-- [ ] Falhas de integração, mensagens não entregues e não roteadas
-- [ ] Ligar/desligar a IA do tenant
+Telas reconstruídas a partir do front "Plenum" (visual e funcionalidades), lendo e gravando nas
+nossas tabelas — análise em `docs/plenum-analise.md`.
+
+- [x] Login (Supabase Auth, e-mail e senha) + `proxy.ts` (renova sessão); cadastro público desligado
+- [x] Equipe: dono convida por e-mail (link → definir senha), papel, telefone de alerta, recebe alertas
+- [x] Visual do Plenum (cores, fontes Bricolage + Inter, barra lateral), marca H SCALE, EN/PT
+- [x] Meu Dia: fila de ligações ("Ligar" abre o telefone e registra o início → resultado), alertas,
+      conversas esperando a equipe, pedidos de visita
+- [x] Leads: funil por estágio, busca, ficha editável com notas, respostas da qualificação, histórico,
+      consentimento e aviso de descadastro
+- [x] Conversa SMS em tempo real; responder manualmente (pela porta única de envio); assumir/devolver
+      para a IA; resumo do handoff e "marcar como resolvida"
+- [x] Agenda: confirmar data/hora/técnico (só usuário logado; SMS de confirmação na hora), concluída,
+      não compareceu, cancelar
+- [x] Ligar/desligar a IA do tenant (dono e gerente)
+
+## Fase 4b — Painel complementar (peso ~3%)
+
+- [ ] Falhas de integração, mensagens não entregues e não roteadas (tela)
+- [ ] Dashboard (tempo de resposta, contato, agendamento)
+- [ ] Valor do negócio e ganho/perdido com receita
+- [ ] Import CSV do Housecall Pro
+- [ ] Playbook (conteúdo estático)
+- [ ] "Esqueci minha senha"
 
 ## Fase 5 — Follow-ups e lembretes (peso ~7%)
 

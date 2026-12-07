@@ -38,6 +38,17 @@ Copie para o `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` (API URL), `NEXT_PUBLIC_SU
 3. Para produção, o plano **Pro** é recomendado (backups diários, sem pausa por inatividade).
 4. Project Settings → API Keys: copie a URL, a publishable key e a secret key de cada projeto.
 5. Ligar o repo ao projeto (feito por mim quando você tiver os projetos): `npx supabase link --project-ref <ref>`.
+6. **Auth (painel)**, em cada projeto:
+   - Authentication → Sign In / Providers → **desligue "Allow new users to sign up"** (a equipe só
+     entra por convite da tela Equipe).
+   - Authentication → URL Configuration → **Site URL** = a URL do app (ex.: `https://app.seudominio.com`).
+   - Authentication → Emails → **Invite user**: cole o conteúdo de `supabase/templates/invite.html`
+     (o link vai para `/auth/confirm`, que valida o convite no nosso servidor).
+   - Senha mínima: 10 caracteres.
+
+**Usuários de teste (só no banco local):** `owner@highflow.test` (dono) e `agent@highflow.test`
+(atendente). As senhas estão comentadas no fim de `supabase/seed.sql`. E-mails de convite locais
+aparecem no Mailpit: http://127.0.0.1:54324.
 
 ## 3. Inngest
 
