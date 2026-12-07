@@ -9,15 +9,30 @@ import {
   PageSkeleton,
   Section,
   STAGE_TONE,
+  type Tone,
   URGENCY_TONE,
 } from "@/components/panel/ui";
 import { getDictionary } from "@/lib/i18n/server";
-import { formatDateTime, formatDay, formatPhone, label, leadName } from "@/lib/panel/format";
+import {
+  formatDateTime,
+  formatDay,
+  formatMoney,
+  formatPhone,
+  label,
+  leadName,
+} from "@/lib/panel/format";
 import { getPanelContext } from "@/lib/panel/session";
 import { ConversationPanel } from "./conversation-panel";
 import { LeadForm } from "./lead-form";
 
-export const metadata = { title: "Lead — H SCALE" };
+export const metadata = { title: "Lead — Plenum" };
+
+const UPLOAD_TONE: Record<string, Tone> = {
+  sent: "good",
+  failed: "bad",
+  pending: "brand",
+  skipped: "neutral",
+};
 
 export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
   return (
@@ -43,8 +58,19 @@ async function Lead({ params }: { params: PageProps<"/leads/[id]">["params"] }) 
   if (error) throw error;
   if (!lead) notFound();
 
-  const [conversation, messages, handoffs, events, calls, consents, optOut, visits] =
-    await Promise.all([
+  const [
+    conversation,
+    messages,
+    handoffs,
+    events,
+    calls,
+    consents,
+    optOut,
+    visits,
+    source,
+    attributions,
+    uploads,
+  ] = await Promise.all([
       ctx.db
         .from("conversations")
         .select("id, state")
@@ -100,8 +126,41 @@ async function Lead({ params }: { params: PageProps<"/leads/[id]">["params"] }) 
         .eq("lead_id", id)
         .order("created_at", { ascending: false })
         .limit(5),
+      ctx.db
+        .from("lead_sources")
+        .select("name")
+        .eq("tenant_id", ctx.tenantId)
+        .eq("id", lead.source_id ?? "00000000-0000-0000-0000-000000000000")
+        .maybeSingle(),
+      ctx.db
+        .from("lead_attributions")
+        .select(
+          "id, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, landing_url, referrer, created_at",
+        )
+        .eq("tenant_id", ctx.tenantId)
+        .eq("lead_id", id)
+        .order("created_at", { ascending: false })
+        .limit(5),
+      ctx.db
+        .from("ad_conversion_uploads")
+        .select("id, conversion, status, value_cents, sent_at, last_error")
+        .eq("tenant_id", ctx.tenantId)
+        .eq("lead_id", id)
+        .order("occurred_at"),
     ]);
-  for (const r of [conversation, messages, handoffs, events, calls, consents, optOut, visits]) {
+  for (const r of [
+    conversation,
+    messages,
+    handoffs,
+    events,
+    calls,
+    consents,
+    optOut,
+    visits,
+    source,
+    attributions,
+    uploads,
+  ]) {
     if (r.error) throw r.error;
   }
 
@@ -205,8 +264,53 @@ async function Lead({ params }: { params: PageProps<"/leads/[id]">["params"] }) 
                 stage: lead.stage,
                 lost_reason: lead.lost_reason ?? "",
                 notes: lead.notes,
+                deal_value:
+                  lead.deal_value_cents === null ? "" : (lead.deal_value_cents / 100).toFixed(2),
               }}
             />
+          </Section>
+
+          <Section title={t.lead.origin}>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{t.lead.source}</dt>
+                <dd className="font-medium">{source.data?.name ?? "—"}</dd>
+              </div>
+              {attributions.data?.map((a) => (
+                <div key={a.id} className="border-t border-border pt-2">
+                  <dt className="text-xs text-muted-foreground">
+                    {formatDateTime(a.created_at, tz, locale)}
+                  </dt>
+                  <dd className="font-medium">
+                    {[a.utm_source, a.utm_medium].filter(Boolean).join(" / ") || t.lead.direct}
+                    {a.utm_campaign && <> · {a.utm_campaign}</>}
+                    {a.utm_term && <span className="text-muted-foreground"> · {a.utm_term}</span>}
+                  </dd>
+                  <dd className="text-xs text-muted-foreground">
+                    {a.gclid || a.gbraid || a.wbraid ? t.lead.adClick : t.lead.noAdClick}
+                    {a.landing_url && <span className="break-all"> · {a.landing_url}</span>}
+                  </dd>
+                </div>
+              ))}
+              {(uploads.data?.length ?? 0) > 0 && (
+                <div className="border-t border-border pt-2">
+                  <dt className="mb-1 text-xs text-muted-foreground">{t.lead.adsConversions}</dt>
+                  {uploads.data!.map((u) => (
+                    <dd key={u.id} className="flex items-center gap-2">
+                      <span>{label(t.conversion, u.conversion)}</span>
+                      {u.value_cents !== null && (
+                        <span className="text-muted-foreground">
+                          {formatMoney(u.value_cents, locale)}
+                        </span>
+                      )}
+                      <Badge tone={UPLOAD_TONE[u.status] ?? "neutral"}>
+                        {label(t.uploadStatus, u.status)}
+                      </Badge>
+                    </dd>
+                  ))}
+                </div>
+              )}
+            </dl>
           </Section>
 
           <Section title={t.lead.qualification}>

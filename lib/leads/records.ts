@@ -210,7 +210,7 @@ export async function recordIntegrationError(
   args: {
     tenantId: string | null;
     leadId?: string | null;
-    provider: "twilio" | "anthropic" | "inngest" | "supabase" | "other";
+    provider: "twilio" | "anthropic" | "inngest" | "supabase" | "google_ads" | "other";
     operation: string;
     message: string;
     errorCode?: string | null;

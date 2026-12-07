@@ -23,7 +23,7 @@ import { getPanelContext } from "@/lib/panel/session";
 import { AlertRow } from "./alert-row";
 import { CallTaskRow } from "./call-task-row";
 
-export const metadata = { title: "My Day — H SCALE" };
+export const metadata = { title: "My Day — Plenum" };
 
 export default function TodayPage() {
   return (

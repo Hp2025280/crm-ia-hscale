@@ -260,7 +260,7 @@ async function deliver(
     return { outcome: "no_reply", reason: args.lastStopReason ?? "empty_reply" };
   }
 
-  const violations = checkAiReply(args.replyText);
+  const violations = checkAiReply(args.replyText, tenant.settings.approved_offer_text);
   if (violations.length > 0) {
     await handOver(
       db,

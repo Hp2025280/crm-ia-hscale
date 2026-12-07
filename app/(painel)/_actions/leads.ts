@@ -1,5 +1,6 @@
 "use server";
 
+import { LEAD_SERVICE_TYPES } from "@/lib/leads/services";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { logHumanEvent } from "@/lib/panel/events";
@@ -45,15 +46,7 @@ const leadSchema = z.object({
         .regex(/^\d{5}(-\d{4})?$/)
         .nullable(),
     ),
-  service_type: z.enum([
-    "repair",
-    "replacement",
-    "new_installation",
-    "maintenance",
-    "duct_cleaning",
-    "other",
-    "unknown",
-  ]),
+  service_type: z.enum(LEAD_SERVICE_TYPES),
   urgency: z.enum(["emergency", "urgent", "normal", "low", "unknown"]),
   property_type: z.enum(["residential", "commercial", "unknown"]),
   stage: z.enum([
@@ -68,6 +61,13 @@ const leadSchema = z.object({
   ]),
   lost_reason: text(500),
   notes: z.string().max(10_000),
+  // Dollars as typed ("12,500" or "12500.00"); stored in cents.
+  deal_value: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[$,\s]/g, ""))
+    .pipe(z.union([z.literal(""), z.string().regex(/^\d{1,9}(\.\d{1,2})?$/)]))
+    .transform((v) => (v === "" ? null : Math.round(Number(v) * 100))),
 });
 
 export type LeadFormState = {
@@ -95,14 +95,23 @@ export async function updateLead(
 
   const { data: before } = await ctx.db
     .from("leads")
-    .select("stage")
+    .select("stage, won_at")
     .eq("tenant_id", ctx.tenantId)
     .eq("id", id.data)
     .maybeSingle();
   if (!before) return { status: "error" };
 
-  const values = { ...parsed.data };
-  if (values.stage !== "lost") values.lost_reason = null;
+  const { deal_value, ...fields } = parsed.data;
+  // The value goes to Google Ads with the "won" conversion, so a won lead must have one.
+  if (fields.stage === "won" && deal_value === null) {
+    return { status: "invalid", fields: ["deal_value"] };
+  }
+  const values = {
+    ...fields,
+    lost_reason: fields.stage === "lost" ? fields.lost_reason : null,
+    deal_value_cents: deal_value,
+    won_at: fields.stage === "won" ? (before.won_at ?? new Date().toISOString()) : null,
+  };
   const { error } = await ctx.db
     .from("leads")
     .update(values)

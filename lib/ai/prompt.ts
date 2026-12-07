@@ -11,7 +11,10 @@ import type { TenantSettings } from "@/lib/tenant/settings";
 
 export type PromptTenant = {
   name: string;
-  settings: Pick<TenantSettings, "services" | "service_zips" | "faq" | "tone" | "business_hours">;
+  settings: Pick<
+    TenantSettings,
+    "services" | "service_zips" | "faq" | "tone" | "business_hours" | "approved_offer_text"
+  >;
 };
 
 export type PromptLead = {
@@ -61,7 +64,8 @@ function describeBusinessHours(hours: PromptTenant["settings"]["business_hours"]
 }
 
 export function buildTenantPrompt(tenant: PromptTenant): string {
-  const { services, service_zips, faq, tone, business_hours } = tenant.settings;
+  const { services, service_zips, faq, tone, business_hours, approved_offer_text } =
+    tenant.settings;
   const name = tenant.name;
 
   const serviceText = services
@@ -83,7 +87,7 @@ Qualify the lead and hand the conversation to the office team, who call back dur
 Record every useful answer with update_lead_fields as soon as you get it.
 
 # Hard rules
-- Never mention prices, fees, quotes, discounts, financing, warranties or free offers. If asked, say the team will go over the details, without repeating those words or any amount.
+${priceRule(approved_offer_text)}
 - Never confirm, book or promise an appointment, a time, same-day service or availability. Say the team will confirm.
 - Never diagnose the problem or give repair instructions beyond basic safety ("turn the system off").
 - Never invent information about the company. If you don't know, say the team will help.
@@ -108,6 +112,15 @@ ${describeBusinessHours(business_hours)}
 
 # Service area
 ${service_zips.length ? "Covered ZIP codes are checked with check_service_area." : "The service area list is not configured yet: check_service_area will return unknown. Do not tell the lead whether the area is covered; collect the address and hand off."}`;
+}
+
+function priceRule(approvedOfferText: string): string {
+  const base =
+    "- Never mention prices, fees, quotes, discounts, financing, warranties or free offers. If asked, say the team will go over the details, without repeating those words or any amount.";
+  const offer = approvedOfferText.trim();
+  if (!offer) return base;
+  return `${base}
+- Only exception: if the lead asks whether the estimate visit is free, or asks about financing, include this approved text word for word, without changing or adding to it: "${offer}"`;
 }
 
 function formatLocal(date: Date, timeZone: string): string {

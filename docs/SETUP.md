@@ -101,6 +101,51 @@ aparecem no Mailpit: http://127.0.0.1:54324.
 6. Envie para **verificação** assim que tiver domínio e política de privacidade.
 7. `TOKEN_ENCRYPTION_KEY`: gere com `openssl rand -base64 32` (criptografa os refresh tokens no banco).
 
+## 6b. Google Ads e conversões offline (Fase 4c)
+
+Duas partes: a conta Google Ads **de cada cliente** (ids públicos, vão no banco) e a conta de serviço
+**do Plenum** no Google Cloud (segredo, vai na Vercel). A API usada é a **Data Manager API**
+(developers.google.com/data-manager): não precisa de developer token.
+
+**Google Cloud (uma vez, do Plenum):**
+
+1. console.cloud.google.com → projeto do Plenum → APIs & Services → **Enable APIs** → "Data Manager API".
+2. IAM & Admin → **Service Accounts** → Create (ex.: `plenum-ads-conversions`). Dê ao e-mail dela o
+   papel **Service Usage Consumer** no projeto.
+3. Na conta de serviço → Keys → Add key → **JSON**. Cole o JSON inteiro, numa linha, em
+   `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON` (Vercel; local só se for testar o envio). Nunca no git.
+
+**Google Ads (por cliente — High Flow):**
+
+1. Customer ID (10 dígitos, canto superior direito). Se o acesso é por uma MCC, anote também o ID dela.
+2. Admin → Access and security → **+** → e-mail da conta de serviço com acesso **Standard**.
+3. Goals → Conversions → New → **Import** → "CRM, files or other data sources" → **clicks**. Crie 3:
+   `Plenum – Qualified`, `Plenum – Visit confirmed`, `Plenum – Won` (valor: "use the value from
+   import"; contagem "One"). O ID de cada uma aparece na URL (`ctId=`) ao abrir a conversão.
+4. Conversões da tag do site (já existe a tag AW-16813540170): **Submit lead form** e **Phone call
+   clicks on website**, configuradas "manually with code"; anote o _label_ de cada uma (a parte depois
+   da barra em `send_to: 'AW-16813540170/XXXX'`).
+5. Grave no banco (SQL Editor do Supabase de produção; troque os valores):
+
+   ```sql
+   update public.tenant_settings
+   set google_ads = google_ads || '{
+     "customer_id": "1234567890", "login_customer_id": "",
+     "lead_conversion_label": "XXXX", "call_conversion_label": "YYYY",
+     "conversion_actions": {"qualified": "111", "appointment_confirmed": "222", "won": "333"}
+   }'::jsonb
+   where tenant_id = '<id da High Flow>';
+   ```
+
+6. Primeiro envio com `GOOGLE_DATA_MANAGER_VALIDATE_ONLY=1` (o Google valida e não grava); veja
+   erros em `integration_errors`. Depois remova a variável.
+7. Campanhas: auto-tagging **ligado** (gera o gclid). Final URL: `https://go.highflowhvac.com/heat-pumps`
+   (ou `/hvac`, `/repair`, `/mini-splits`). Final URL suffix: `utm_source=google&utm_medium=cpc&utm_campaign=<nome-da-campanha>`.
+
+**DNS da landing page:** no provedor do domínio, `CNAME go → cname.vercel-dns.com`; na Vercel,
+Project → Domains → adicionar `go.highflowhvac.com`. A linha em `landing_domains` já está no seed;
+para outro cliente, insira `(host, tenant_id)` e as páginas em `landing_pages`.
+
 ## 7. Sentry
 
 1. sentry.io → organização H SCALE → projeto Next.js.

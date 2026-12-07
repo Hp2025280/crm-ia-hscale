@@ -46,6 +46,16 @@ export function timeAgo(iso: string, t: Dictionary, now: Date = new Date()): str
 }
 
 /** +16175550123 → (617) 555-0123. Other countries are shown as stored. */
+/** Cents to "$12,500" (no decimals when whole dollars). */
+export function formatMoney(cents: number, locale: string): string {
+  return new Intl.NumberFormat(locale === "pt" ? "pt-BR" : "en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
 export function formatPhone(e164: string): string {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;

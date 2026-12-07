@@ -20,6 +20,11 @@ const PRICE = [
   /\bno (charge|cost)\b/i,
 ];
 
+// Offering financing is only allowed inside the approved offer text ("I can't discuss financing"
+// is fine).
+const FINANCING =
+  /\b(?:offer|have|provide|0\s?%|zero[- ]interest|no[- ]interest)\w*\b[^.!?]{0,20}\bfinancing\b|\bfinancing (?:is |are )?(?:available|options)\b/i;
+
 const CONFIRMATION = [
   /\byou(?:'| a)re (?:all )?(?:set|booked|scheduled|confirmed)\b/i,
   /\b(?:appointment|visit) (?:is|has been) (?:confirmed|booked|scheduled|set)\b/i,
@@ -31,12 +36,20 @@ const CONFIRMATION = [
 
 const PERSONA = [/\bmy name is\b/i, /\b(?:i am|i'm|this is) (?:julia|richard)\b/i];
 
-export function checkAiReply(text: string): GuardViolation[] {
+/**
+ * approvedOfferText: the tenant's reviewed text about free estimates and financing. When the reply
+ * contains it word for word, that part is exempt from the price check; the rest is still checked.
+ */
+export function checkAiReply(text: string, approvedOfferText = ""): GuardViolation[] {
   const reply = text.trim();
   if (!reply) return ["empty"];
   const violations: GuardViolation[] = [];
   if (reply.length > MAX_AI_REPLY_CHARS) violations.push("too_long");
-  if (PRICE.some((re) => re.test(reply))) violations.push("mentions_price");
+  const offer = approvedOfferText.trim();
+  const priceChecked = offer ? reply.split(offer).join(" ") : reply;
+  if (PRICE.some((re) => re.test(priceChecked)) || FINANCING.test(priceChecked)) {
+    violations.push("mentions_price");
+  }
   if (CONFIRMATION.some((re) => re.test(reply))) violations.push("confirms_appointment");
   if (PERSONA.some((re) => re.test(reply))) violations.push("claims_to_be_a_person");
   return violations;

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { getDictionary } from "@/lib/i18n/server";
 import { LoginForm } from "./login-form";
 
-export const metadata = { title: "Sign in — H SCALE" };
+export const metadata = { title: "Sign in — Plenum" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
@@ -19,7 +19,7 @@ async function LoginCard({ searchParams }: { searchParams: PageProps<"/login">["
   const { error } = await searchParams;
   return (
     <div className="w-full max-w-sm rounded-2xl bg-card p-8 shadow-xl">
-      <p className="font-heading text-2xl font-bold tracking-tight text-brand">H SCALE</p>
+      <p className="font-heading text-2xl font-bold tracking-tight text-brand">Plenum</p>
       <h1 className="mt-6 font-heading text-xl font-semibold">{t.login.title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t.login.subtitle}</p>
       {error === "no_access" && (

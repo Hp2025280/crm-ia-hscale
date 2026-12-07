@@ -114,11 +114,27 @@ nossas tabelas — análise em `docs/plenum-analise.md`.
       não compareceu, cancelar
 - [x] Ligar/desligar a IA do tenant (dono e gerente)
 
+## Fase 4c — Google Ads e atribuição (peso ~6%)
+
+Aprovada em 2026-12-07. Anúncios levam a landing pages próprias; o CRM guarda a origem do clique e
+devolve ao Google as conversões reais (Data Manager API — a API de upload do Google Ads não aceita
+integrações novas desde jun/2026). **Código concluído em 2026-12-07**; falta a configuração na conta
+Google da High Flow e o DNS (SETUP §6b).
+
+- [x] Origem do lead: `gclid`/`gbraid`/`wbraid`, UTMs, página de entrada (`lead_attributions`)
+- [x] Landing pages por serviço em `go.<domínio>` (tenant pelo host), formulário com consentimento,
+      página de obrigado com a conversão "Lead" e clique em "ligar" medido
+- [x] Novos serviços: heat pump/Mass Save, mini-split, aquecimento híbrido, qualidade do ar
+- [x] IA confirma "free estimate" e financiamento só com texto fixo aprovado
+- [x] Valor do negócio e data do ganho na ficha
+- [x] Conversões Qualificado / Visita confirmada / Ganho (com valor) enviadas ao Google sem duplicar
+- [x] Origem na ficha, filtro por campanha e relatório por campanha
+
 ## Fase 4b — Painel complementar (peso ~3%)
 
 - [ ] Falhas de integração, mensagens não entregues e não roteadas (tela)
 - [ ] Dashboard (tempo de resposta, contato, agendamento)
-- [ ] Valor do negócio e ganho/perdido com receita
+- [x] Valor do negócio e ganho/perdido com receita (feito na 4c)
 - [ ] Import CSV do Housecall Pro
 - [ ] Playbook (conteúdo estático)
 - [ ] "Esqueci minha senha"

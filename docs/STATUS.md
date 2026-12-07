@@ -4,10 +4,29 @@ _Última atualização: 2026-12-07_
 
 ## Onde paramos
 
-**Fase 4a (Painel essencial) concluída** (2026-12-07). Progresso estimado: **~82% do MVP enxuto**
-(Fases 0–3 + 4a).
+**Fase 4c (Google Ads e atribuição) concluída no código** (2026-12-07). Progresso estimado:
+**~88% do MVP enxuto** (Fases 0–3 + 4a + 4c). Falta configurar a conta Google e o DNS (SETUP §6b).
 
-- Painel H SCALE com o visual do Plenum, em inglês ou português (botão na barra lateral).
+- **Landing pages** em `go.<domínio do cliente>` (tenant pelo host, tabela `landing_domains`): 4 páginas
+  da High Flow no seed (`/hvac`, `/heat-pumps`, `/repair`, `/mini-splits`). Formulário com
+  consentimento do servidor, anti-spam (honeypot), botão "Ligar" medido. Local:
+  http://go.highflowhvac.localhost:3000/heat-pumps
+- **Atribuição:** gclid/gbraid/wbraid + UTMs + página de entrada guardados num cookie de 90 dias e
+  gravados em `lead_attributions` (também aceitos em `/api/leads/<key>`, para o site WordPress).
+- **Conversões offline:** quando um lead de anúncio vira Qualificado, Visita confirmada ou Ganho
+  (com valor), um trigger enfileira em `ad_conversion_uploads`; job Inngest a cada 15 min envia pela
+  Data Manager API (sem duplicar; sem gclid = "não enviado"; 5 tentativas, erro em
+  `integration_errors`). Sem a chave do Google, tudo fica na fila e sai depois.
+- **Painel:** valor do negócio (obrigatório para "Ganho"), bloco "Origem" na ficha, filtro por
+  campanha em Leads e tela **Campanhas** (leads, qualificados, visitas, ganhos e receita por campanha).
+- **IA:** 4 serviços novos (heat pump, mini-split, híbrido, qualidade do ar) e texto aprovado de
+  estimate grátis/financiamento — só esse texto exato passa pela trava de preços.
+- Testes: 103 unitários + 62 de banco passando. Verificado no navegador: landing → lead com gclid →
+  qualificado/ganho → fila de conversões; cookie mantém o clique numa 2ª visita; relatório.
+
+Fase 4a (Painel essencial) concluída antes, no mesmo dia:
+
+- Painel **Plenum** (marca visível; projeto interno segue H SCALE), em inglês ou português (botão na barra lateral).
 - Login por e-mail e senha; equipe entra só por convite do dono (cadastro público desligado).
 - **Meu Dia:** fila de ligações (Ligar → resultado; registra a 1ª tentativa humana), alertas,
   conversas esperando a equipe e pedidos de visita.
@@ -16,8 +35,6 @@ _Última atualização: 2026-12-07_
   para a IA.
 - **Agenda:** humano confirma data/hora/técnico → SMS de confirmação sai na hora (texto sem
   `{business_phone}`: "just reply to this message").
-- Testes: 92 unitários + 55 de banco passando. Verificado no navegador: login, ligação, envio
-  manual, confirmação de visita (SMS + quem confirmou), convite → senha → painel, troca de idioma.
 
 Próxima: **Fase 5 — Follow-ups e lembretes** (cadência do playbook) ou **4b** (tela de falhas,
 dashboard). Plano curto antes de começar.
@@ -60,9 +77,16 @@ Supabase local não sobe.
 | 2026-12-04 | Texto de consentimento fica no servidor, versionado (`consent_texts`)                  | o formulário não pode alterar o texto legal gravado                                                             |
 | 2026-12-07 | Front Plenum usado como especificação; telas reconstruídas no nosso app                | o Plenum guarda o CRM num JSON único, sem RLS e com SMS sem as travas                                           |
 | 2026-12-07 | Painel chama-se H SCALE; idioma EN/PT por botão (cookie)                               | produto multi-tenant; equipe nos EUA, Vitor em português                                                        |
+| 2026-12-07 | Marca visível do painel passa a ser **Plenum** (nome interno do projeto segue H SCALE) | pedido do Vitor                                                                                                 |
 | 2026-12-07 | Qualquer membro logado confirma visita; equipe só por convite do dono                  | MVP simples; cadastro aberto deixaria qualquer um criar conta                                                   |
 | 2026-12-07 | Responder manualmente tira a conversa da IA (vira "Equipe respondendo")                | evita a IA e a atendente responderem o mesmo lead ao mesmo tempo                                                |
 | 2026-12-07 | SMS de confirmação sem telefone comercial ("just reply to this message")               | telefone da High Flow ainda não informado                                                                       |
+| 2026-12-07 | Google Ads: landing pages próprias em `go.<domínio>`; tenant pelo host                 | controle total da origem do lead no CRM                                                                         |
+| 2026-12-07 | Conversões offline pela **Data Manager API** (conta de serviço única do Plenum)        | a API de upload do Google Ads não aceita integrações novas; cada cliente só dá acesso à conta de serviço        |
+| 2026-12-07 | Envia Qualificado, Visita confirmada e Ganho (com valor); "Lead" fica na tag do site   | Google otimiza para lead que vira venda, não para formulário preenchido                                         |
+| 2026-12-07 | Ligações: por ora só o clique em "Ligar" vira conversão (rastreio Twilio Voice depois) | MVP                                                                                                             |
+| 2026-12-07 | IA pode dizer só o texto aprovado sobre estimate grátis e financiamento                | "Yes, the estimate visit is free. Financing options are available, and the team will go over details."          |
+| 2026-12-07 | Tag do Google só carrega em produção                                                   | testes locais não podem poluir a conta de anúncios do cliente                                                   |
 
 ## Pendências do Vitor
 
@@ -77,9 +101,17 @@ Supabase local não sobe.
 - [ ] Advogado: texto de consentimento cobrindo **SMS e ligações** (rascunho `draft-2026-12-04` no seed).
 - [ ] Textos de STOP/HELP no Messaging Service da Twilio (SETUP §5).
 - [ ] Salvar o documento original em `docs/requisitos.md`.
+- [ ] **Google Ads (Fase 4c, SETUP §6b):** Customer ID; acesso admin à conta; criar as 3 conversões de
+      importação + a de formulário e a de clique em "ligar"; projeto Google Cloud com Data Manager API
+      e conta de serviço; adicionar o e-mail da conta de serviço na conta Google Ads.
+- [ ] **DNS:** acesso ao domínio highflowhvac.com para criar `go.highflowhvac.com` (CNAME para a Vercel).
+- [ ] Permissão para usar logo/fotos da High Flow nas landing pages (hoje só texto).
+- [ ] Política de privacidade da High Flow citando SMS, Google Ads e envio de dados com hash ao Google.
+- [ ] Confirmar o telefone (774) 470-8229 para o botão "Ligar" e a lista de ZIPs.
 
 ## Próximos passos
 
 1. Escolher a próxima: Fase 5 (cadência automática do playbook + lembrete da visita) ou 4b (tela de
    falhas/não entregues, dashboard).
-2. Projetos Supabase na nuvem + Vercel para a equipe da High Flow testar o painel.
+2. Com a conta Google configurada: rodar o envio com `GOOGLE_DATA_MANAGER_VALIDATE_ONLY=1` e depois real.
+3. Projetos Supabase na nuvem + Vercel para a equipe da High Flow testar o painel.

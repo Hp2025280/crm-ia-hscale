@@ -9,6 +9,15 @@ import { publicEnv } from "@/lib/env";
  */
 export async function proxy(request: NextRequest) {
   const env = publicEnv();
+
+  // Ad landing pages live on the tenants' own hosts (e.g. go.highflowhvac.com). Everything on
+  // those hosts is served from /lp; the page resolves the tenant from the Host header.
+  if (!isAppHost(request.headers.get("host"), env.NEXT_PUBLIC_APP_URL)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/lp${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -42,6 +51,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   return response;
+}
+
+/** Hosts that serve the panel. Any other host is treated as a landing page domain. */
+function isAppHost(host: string | null, appUrl: string): boolean {
+  if (!host) return true;
+  const name = host.toLowerCase().replace(/:\d+$/, "");
+  return (
+    host.toLowerCase() === new URL(appUrl).host ||
+    name === "localhost" ||
+    name === "127.0.0.1" ||
+    name.endsWith(".vercel.app")
+  );
 }
 
 export const config = {

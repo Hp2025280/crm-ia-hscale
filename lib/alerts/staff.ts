@@ -66,7 +66,7 @@ export async function createStaffAlert(
   if (sender.error) throw sender.error;
   if (!sender.data || recipients.data.length === 0) return { alertId: alert.data.id, smsSent: 0 };
 
-  const text = `H SCALE: ${args.title}${args.body ? ` — ${args.body}` : ""}`;
+  const text = `Plenum: ${args.title}${args.body ? ` — ${args.body}` : ""}`;
   let smsSent = 0;
   for (const { alert_phone } of recipients.data) {
     if (!alert_phone) continue;

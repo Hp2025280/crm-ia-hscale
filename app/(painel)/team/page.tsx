@@ -8,7 +8,7 @@ import { getPanelContext } from "@/lib/panel/session";
 import { InviteForm } from "./invite-form";
 import { MemberRow } from "./member-row";
 
-export const metadata = { title: "Team — H SCALE" };
+export const metadata = { title: "Team — Plenum" };
 
 export default function TeamPage() {
   return (

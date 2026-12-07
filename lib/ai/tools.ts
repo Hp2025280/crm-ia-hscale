@@ -2,6 +2,7 @@ import "server-only";
 
 import type { BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
+import { SERVICE_TYPES } from "@/lib/leads/services";
 import { createStaffAlert } from "@/lib/alerts/staff";
 import type { Db } from "@/lib/db/admin";
 import type { Database, Json } from "@/lib/db/types";
@@ -52,14 +53,6 @@ function tool(name: string, description: string, properties: Record<string, unkn
   };
 }
 
-const SERVICE_TYPES = [
-  "repair",
-  "replacement",
-  "new_installation",
-  "maintenance",
-  "duct_cleaning",
-  "other",
-] as const;
 const PERIODS = ["morning", "afternoon", "evening", "any"] as const;
 const HANDOFF_REASONS = [
   "lead_requested_human",

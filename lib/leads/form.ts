@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { type Attribution, attributionSchema } from "@/lib/leads/attribution";
+import { SERVICE_TYPES, type ServiceType } from "@/lib/leads/services";
 import { inngest } from "@/inngest/client";
 import { leadCreated } from "@/inngest/events";
 import type { Db } from "@/lib/db/admin";
@@ -10,8 +12,8 @@ import { toE164 } from "@/lib/sms/phone";
 import { loadTenantContext } from "@/lib/tenant/settings";
 
 /**
- * Lead form submissions (landing pages). The tenant comes from the key in the URL
- * (/api/leads/<key>), never from a field in the form.
+ * Lead form submissions. The tenant always comes from the server: the key in the URL
+ * (/api/leads/<key>) or the landing page host (landing_domains), never from a form field.
  */
 
 const optionalText = (max: number) =>
@@ -46,9 +48,7 @@ export const leadFormSchema = z.object({
     .regex(/^\d{5}(-\d{4})?$/)
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  service_type: z
-    .enum(["repair", "replacement", "new_installation", "maintenance", "duct_cleaning", "other"])
-    .optional(),
+  service_type: z.enum(SERVICE_TYPES).optional(),
   message: optionalText(1000),
   // The checkbox must be checked. Forms may send true, "true", "on" or "yes".
   consent: z.union([z.literal(true), z.enum(["true", "on", "yes"])]),
@@ -66,9 +66,12 @@ export function hashFormKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");
 }
 
+type RequestMeta = { ip: string | null; userAgent: string | null };
+
+/** POST /api/leads/<key>: the key identifies the tenant and the lead source. */
 export async function handleLeadForm(
   db: Db,
-  args: { key: string; payload: unknown; ip: string | null; userAgent: string | null },
+  args: { key: string; payload: unknown } & RequestMeta,
 ): Promise<LeadFormResult> {
   const source = await db
     .from("lead_sources")
@@ -79,7 +82,29 @@ export async function handleLeadForm(
     .maybeSingle();
   if (source.error) throw source.error;
   if (!source.data) return { ok: false, status: 404, error: "Unknown form" };
-  const tenantId = source.data.tenant_id;
+  return submitLeadForm(db, {
+    tenantId: source.data.tenant_id,
+    sourceId: source.data.id,
+    payload: args.payload,
+    ip: args.ip,
+    userAgent: args.userAgent,
+  });
+}
+
+/**
+ * Shared core of every lead form: validates, creates or updates the lead, stores the consent
+ * proof and the ad attribution, and starts the new-lead flow. Callers resolve the tenant.
+ */
+export async function submitLeadForm(
+  db: Db,
+  args: {
+    tenantId: string;
+    sourceId: string;
+    payload: unknown;
+    defaultServiceType?: ServiceType;
+  } & RequestMeta,
+): Promise<LeadFormResult> {
+  const { tenantId, sourceId } = args;
 
   const parsed = leadFormSchema.safeParse(args.payload);
   if (!parsed.success) {
@@ -108,7 +133,7 @@ export async function handleLeadForm(
   }
 
   const { lead, created } = await findOrCreateLead(db, tenantId, phone, {
-    source_id: source.data.id,
+    source_id: sourceId,
     first_name: form.first_name,
     last_name: form.last_name ?? null,
     email: form.email ?? null,
@@ -116,14 +141,14 @@ export async function handleLeadForm(
     city: form.city ?? null,
     state: form.state ?? null,
     zip: form.zip ?? null,
-    service_type: form.service_type ?? "unknown",
+    service_type: form.service_type ?? args.defaultServiceType ?? "unknown",
   });
   await getOrCreateConversation(db, tenantId, lead.id);
 
   const consent = await db.from("consents").insert({
     tenant_id: tenantId,
     lead_id: lead.id,
-    source_id: source.data.id,
+    source_id: sourceId,
     phone,
     channels: ["sms", "calls"],
     consent_text: consentText,
@@ -135,12 +160,28 @@ export async function handleLeadForm(
   });
   if (consent.error) throw consent.error;
 
+  const attribution = parseAttribution(args.payload);
+  if (attribution) {
+    const inserted = await db.from("lead_attributions").insert({
+      tenant_id: tenantId,
+      lead_id: lead.id,
+      source_id: sourceId,
+      ...attribution,
+    });
+    if (inserted.error) throw inserted.error;
+  }
+
   await logEvent(db, {
     tenantId,
     leadId: lead.id,
     type: created ? "lead_created" : "form_resubmitted",
     actorType: "lead",
-    data: { channel: "web_form", has_message: Boolean(form.message) },
+    data: {
+      channel: "web_form",
+      has_message: Boolean(form.message),
+      utm_campaign: attribution?.utm_campaign ?? null,
+      has_click_id: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
+    },
   });
 
   if (form.message) {
@@ -155,12 +196,26 @@ export async function handleLeadForm(
   if (created) {
     await inngest.send(
       leadCreated.create(
-        { tenantId, leadId: lead.id, sourceId: source.data.id },
+        { tenantId, leadId: lead.id, sourceId: sourceId },
         { id: `lead-created-${lead.id}` },
       ),
     );
   }
   return { ok: true, leadId: lead.id, created };
+}
+
+/**
+ * Attribution is best effort: a malformed field is dropped instead of rejecting the lead.
+ * Returns null when nothing was sent.
+ */
+export function parseAttribution(payload: unknown): Attribution | null {
+  const raw = asObject(payload);
+  const result: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(attributionSchema.shape)) {
+    const parsed = schema.safeParse(raw[key]);
+    if (parsed.success && parsed.data !== undefined) result[key] = parsed.data;
+  }
+  return Object.keys(result).length > 0 ? (result as Attribution) : null;
 }
 
 function asObject(value: unknown): Record<string, unknown> {

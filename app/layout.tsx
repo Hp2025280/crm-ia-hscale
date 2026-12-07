@@ -7,7 +7,7 @@ const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: [
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "H SCALE",
+  title: "Plenum",
   description: "AI SMS sales assistant for HVAC companies",
 };
 

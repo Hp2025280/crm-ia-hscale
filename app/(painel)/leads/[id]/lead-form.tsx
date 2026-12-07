@@ -22,6 +22,7 @@ type Values = {
   stage: string;
   lost_reason: string;
   notes: string;
+  deal_value: string;
 };
 
 export function LeadForm({ leadId, values }: { leadId: string; values: Values }) {
@@ -80,7 +81,15 @@ export function LeadForm({ leadId, values }: { leadId: string; values: Values })
         {select("property_type", t.lead.property, t.property)}
         {select("stage", t.lead.stage, t.stage)}
       </div>
-      {text("lost_reason", t.lead.lostReason)}
+      <div className="grid grid-cols-2 gap-3">
+        {text("deal_value", t.lead.dealValue, undefined, {
+          inputMode: "decimal",
+          placeholder: "0.00",
+          maxLength: 15,
+        })}
+        {text("lost_reason", t.lead.lostReason)}
+      </div>
+      {invalid("deal_value") && <p className="text-xs text-bad">{t.lead.dealValueRequired}</p>}
       <label className="block text-xs font-medium text-muted-foreground">
         {t.lead.notes}
         <textarea

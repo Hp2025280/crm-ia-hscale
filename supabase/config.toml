@@ -249,7 +249,7 @@ otp_expiry = 3600
 # Invite link goes to /auth/confirm, which verifies the token on our server (no tokens in the
 # URL fragment). Production: paste the same template in the dashboard (docs/SETUP.md).
 [auth.email.template.invite]
-subject = "You're invited to H SCALE"
+subject = "You're invited to Plenum"
 content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template

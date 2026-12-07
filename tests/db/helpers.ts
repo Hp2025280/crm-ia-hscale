@@ -270,6 +270,35 @@ export async function createTenantFixture(admin: Db, name: string) {
       .select()
       .single(),
   );
+  const landingHost = `${uniqueSlug("lp")}.test`;
+  must(
+    await admin
+      .from("landing_domains")
+      .insert({ host: landingHost, tenant_id: tenantId })
+      .select()
+      .single(),
+  );
+  const landingPage = must(
+    await admin
+      .from("landing_pages")
+      .insert({ tenant_id: tenantId, slug: "hvac", source_id: source.id, content: {} })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("lead_attributions")
+      .insert({ ...leadRef, source_id: source.id, gclid: "test-gclid", utm_campaign: "test" })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("ad_conversion_uploads")
+      .insert({ ...leadRef, conversion: "qualified", occurred_at: new Date().toISOString() })
+      .select()
+      .single(),
+  );
   must(
     await admin
       .from("integration_errors")
@@ -288,6 +317,8 @@ export async function createTenantFixture(admin: Db, name: string) {
     message,
     callTask,
     appointment,
+    landingHost,
+    landingPage,
   };
 }
 
@@ -309,4 +340,8 @@ export const TENANT_TABLES = [
   "pipeline_events",
   "ai_runs",
   "integration_errors",
+  "landing_domains",
+  "landing_pages",
+  "lead_attributions",
+  "ad_conversion_uploads",
 ] as const;

@@ -61,14 +61,34 @@ values (
        "What prompted you to reach out: dust, odors, a renovation, or something else?",
        "How many systems and floors does the property have?",
        "When were the ducts last cleaned, if you know?",
-       "Is there access to the attic, basement or other relevant areas?"]}
+       "Is there access to the attic, basement or other relevant areas?"]},
+     {"key": "heat_pump", "name": "Heat pump", "questions": [
+       "Are you looking to replace an existing system or add a heat pump to your home?",
+       "What do you heat with today: oil, gas, propane, electric or something else?",
+       "Approximately how large is the home, and how many levels does it have?",
+       "Are you interested in Mass Save rebates for this project?",
+       "When are you hoping to complete the project?"]},
+     {"key": "mini_split", "name": "Ductless mini-split", "questions": [
+       "How many rooms or areas would you like to heat or cool?",
+       "Is this for a home without ductwork, an addition, or a specific problem room?",
+       "Do you have any heating or cooling system in those areas today?",
+       "When are you hoping to complete the project?"]},
+     {"key": "hybrid_heating", "name": "Hybrid heating", "questions": [
+       "What heating system do you have today, and roughly how old is it?",
+       "Are you looking to keep your current furnace or boiler as a backup?",
+       "Approximately how large is the home?",
+       "When are you hoping to complete the project?"]},
+     {"key": "indoor_air_quality", "name": "Indoor air quality", "questions": [
+       "What are you noticing: dust, allergies, humidity, odors or something else?",
+       "What type of heating and cooling system does the home have?",
+       "How many floors does the property have?"]}
    ]'::jsonb,
 
   '{}',
 
   '[
      {"topic": "prices_and_fees",
-      "answer": "Do not mention any price, fee, discount, financing or warranty. Say the team will review the request and confirm the details."},
+      "answer": "Do not mention any price, fee, discount or warranty. If the lead asks whether the estimate visit is free or about financing, send the approved offer text exactly as written and nothing else about it. For anything else about cost, say the team will go over the details."},
      {"topic": "estimates",
       "answer": "Richard reviews replacement and installation options in person. Do not promise dates; the team confirms the visit."},
      {"topic": "same_day",
@@ -122,6 +142,23 @@ set consent_texts = jsonb_build_object(
 )
 where tenant_id = '00000000-0000-4000-8000-000000000001';
 
+-- Approved offer text (Vitor, 2026-12-07) and Google Ads ids. The AW tag id is public (it is on
+-- highflowhvac.com). Customer id and conversion action ids are filled in at onboarding
+-- (docs/SETUP.md); while empty, conversions stay queued as "skipped".
+update public.tenant_settings
+set approved_offer_text = 'Yes, the estimate visit is free. Financing options are available, and the team will go over details.',
+    google_ads = '{
+      "tag_id": "AW-16813540170",
+      "lead_conversion_label": "",
+      "call_conversion_label": "",
+      "customer_id": "",
+      "login_customer_id": "",
+      "conversion_actions": {"qualified": "", "appointment_confirmed": "", "won": ""}
+    }'::jsonb,
+    -- Business phone from highflowhvac.com (to be confirmed by High Flow).
+    landing = '{"phone": "+17744708229", "consent_version": "draft-2026-12-04"}'::jsonb
+where tenant_id = '00000000-0000-4000-8000-000000000001';
+
 -- DEV ONLY fixture number (555-01xx is reserved for fiction). No Twilio SIDs.
 insert into public.phone_numbers (id, tenant_id, e164, is_active)
 values ('00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000001',
@@ -136,7 +173,38 @@ values
   ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000001',
    'inbound-sms', 'Inbound SMS', 'sms_inbound', null),
   ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000001',
-   'manual', 'Manual entry', 'manual', null);
+   'manual', 'Manual entry', 'manual', null),
+  ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000001',
+   'landing-pages', 'Landing pages (ads)', 'web_form', null);
+
+-- Landing pages. Production host go.highflowhvac.com (DNS pending); the .localhost host works in
+-- any browser without editing /etc/hosts.
+insert into public.landing_domains (host, tenant_id)
+values ('go.highflowhvac.com', '00000000-0000-4000-8000-000000000001'),
+       ('go.highflowhvac.localhost', '00000000-0000-4000-8000-000000000001');
+
+insert into public.landing_pages (tenant_id, slug, source_id, service_type, content)
+values
+  ('00000000-0000-4000-8000-000000000001', 'hvac', '00000000-0000-4000-8000-000000000204', 'unknown',
+   '{"headline": "Heating & Cooling Service on Cape Cod",
+     "subheadline": "Repairs, replacements and new systems for homes in Cape Cod, Plymouth County and the Islands.",
+     "bullets": ["Free estimate visit", "Financing options available", "Licensed, local team", "Mass Save partner"],
+     "cta": "Request a visit"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000001', 'heat-pumps', '00000000-0000-4000-8000-000000000204', 'heat_pump',
+   '{"headline": "Heat Pumps on Cape Cod",
+     "subheadline": "Efficient heating and cooling for your home, with help navigating Mass Save rebates.",
+     "bullets": ["Free estimate visit", "Mass Save partner", "Financing options available", "Licensed, local team"],
+     "cta": "Get my free estimate"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000001', 'repair', '00000000-0000-4000-8000-000000000204', 'repair',
+   '{"headline": "Heating or AC Not Working?",
+     "subheadline": "Tell us what is going on and our team will reach out to schedule a visit.",
+     "bullets": ["Local Cape Cod team", "Furnaces, boilers, heat pumps and AC", "Licensed technicians"],
+     "cta": "Request service"}'::jsonb),
+  ('00000000-0000-4000-8000-000000000001', 'mini-splits', '00000000-0000-4000-8000-000000000204', 'mini_split',
+   '{"headline": "Ductless Mini-Splits on Cape Cod",
+     "subheadline": "Comfort for additions, bonus rooms and homes without ductwork.",
+     "bullets": ["Free estimate visit", "Financing options available", "Mass Save partner"],
+     "cta": "Get my free estimate"}'::jsonb);
 
 -- DEV ONLY panel users (local database only; production users are invited from the Team page).
 --   owner@highflow.test / FzU3Z5A-6ioJ   (owner)

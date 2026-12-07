@@ -3,7 +3,7 @@ import { PageHeader, Section } from "@/components/panel/ui";
 import { getDictionary } from "@/lib/i18n/server";
 import { PasswordForm } from "./password-form";
 
-export const metadata = { title: "Password — H SCALE" };
+export const metadata = { title: "Password — Plenum" };
 
 export default function PasswordPage() {
   return (

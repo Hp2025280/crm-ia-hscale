@@ -67,6 +67,46 @@ describe("AI reply guard", () => {
   });
 });
 
+describe("approved offer text", () => {
+  const offer =
+    "Yes, the estimate visit is free. Financing options are available, and the team will go over details.";
+
+  it("lets the exact approved text through", () => {
+    expect(checkAiReply(`Good question! ${offer} What is your ZIP code?`, offer)).toEqual([]);
+  });
+
+  it("still blocks offers outside the approved text", () => {
+    expect(checkAiReply("We offer a free estimate!", offer)).toContain("mentions_price");
+    expect(checkAiReply(`${offer} It's only $89 otherwise.`, offer)).toContain("mentions_price");
+    expect(checkAiReply("We have 0% financing for 12 months.", offer)).toContain("mentions_price");
+  });
+
+  it("blocks the offer when the tenant has no approved text", () => {
+    expect(checkAiReply(offer)).toContain("mentions_price");
+  });
+
+  it("allows declining to talk about financing", () => {
+    expect(checkAiReply("The team will go over financing questions when they call.")).toEqual([]);
+  });
+
+  it("puts the text in the prompt only when configured", () => {
+    const base = {
+      name: "Acme",
+      settings: {
+        services: [],
+        service_zips: [],
+        faq: [],
+        tone: "",
+        approved_offer_text: "",
+        business_hours: { timezone: "America/New_York", weekly: {} },
+      },
+    } as unknown as PromptTenant;
+    expect(buildTenantPrompt(base)).not.toContain("word for word");
+    const withOffer = { ...base, settings: { ...base.settings, approved_offer_text: offer } };
+    expect(buildTenantPrompt(withOffer)).toContain(offer);
+  });
+});
+
 describe("conversation history", () => {
   it("maps SMS to alternating turns that start with the lead", () => {
     const messages = toModelMessages([
@@ -95,6 +135,7 @@ describe("prompt", () => {
       service_zips: [],
       faq: [{ topic: "prices", answer: "Never mention prices." }],
       tone: "Friendly.",
+      approved_offer_text: "",
       business_hours: {
         timezone: "America/New_York",
         weekly: {

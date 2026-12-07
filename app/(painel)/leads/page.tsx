@@ -15,7 +15,7 @@ import { getPanelContext } from "@/lib/panel/session";
 import { cn } from "@/lib/utils";
 import { LeadSearch } from "./lead-search";
 
-export const metadata = { title: "Leads — H SCALE" };
+export const metadata = { title: "Leads — Plenum" };
 
 const STAGES = [
   "new",
@@ -46,15 +46,31 @@ async function Leads({ searchParams }: { searchParams: PageProps<"/leads">["sear
   const params = await searchParams;
   const q = one(params.q).slice(0, 80);
   const stage = (STAGES as readonly string[]).includes(one(params.stage)) ? one(params.stage) : "";
+  const campaign = one(params.campaign).slice(0, 200);
+
+  // Campaign filter: leads with an ad attribution for that utm_campaign.
+  let campaignLeadIds: string[] | null = null;
+  if (campaign) {
+    const { data, error } = await ctx.db
+      .from("lead_attributions")
+      .select("lead_id")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("utm_campaign", campaign)
+      .limit(1000);
+    if (error) throw error;
+    campaignLeadIds = [...new Set(data.map((a) => a.lead_id))];
+  }
 
   // Funnel counts: one small head query per stage.
   const counts = await Promise.all(
     STAGES.map(async (s) => {
-      const { count } = await ctx.db
+      let countQuery = ctx.db
         .from("leads")
         .select("id", { count: "exact", head: true })
         .eq("tenant_id", ctx.tenantId)
         .eq("stage", s);
+      if (campaignLeadIds) countQuery = countQuery.in("id", campaignLeadIds);
+      const { count } = await countQuery;
       return [s, count ?? 0] as const;
     }),
   );
@@ -68,6 +84,7 @@ async function Leads({ searchParams }: { searchParams: PageProps<"/leads">["sear
     .order("created_at", { ascending: false })
     .limit(200);
   if (stage) query = query.eq("stage", stage);
+  if (campaignLeadIds) query = query.in("id", campaignLeadIds);
   if (q) {
     // Strip characters that have meaning in PostgREST filter syntax.
     const term = q.replace(/[%,()*\\":]/g, " ").trim();
@@ -89,6 +106,7 @@ async function Leads({ searchParams }: { searchParams: PageProps<"/leads">["sear
     const sp = new URLSearchParams();
     if (q) sp.set("q", q);
     if (s) sp.set("stage", s);
+    if (campaign) sp.set("campaign", campaign);
     const qs = sp.toString();
     return qs ? `/leads?${qs}` : "/leads";
   };
@@ -100,6 +118,17 @@ async function Leads({ searchParams }: { searchParams: PageProps<"/leads">["sear
         <LeadSearch defaultValue={q} placeholder={t.leads.search} />
       </PageHeader>
 
+      {campaign && (
+        <p className="mb-3 text-sm">
+          {t.leads.campaign}: <span className="font-semibold">{campaign}</span>{" "}
+          <Link
+            href={stage ? `/leads?stage=${stage}` : "/leads"}
+            className="text-muted-foreground underline hover:text-brand"
+          >
+            {t.leads.clearFilter}
+          </Link>
+        </p>
+      )}
       <div className="mb-5 flex flex-wrap gap-2">
         {[["", total] as const, ...counts].map(([s, n]) => (
           <Link

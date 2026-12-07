@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Inbox, LogOut, Sun, Users } from "lucide-react";
+import { CalendarDays, ChartColumn, Inbox, LogOut, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
@@ -25,6 +25,7 @@ export function Sidebar({ tenantName, displayName, role, aiEnabled, counts }: Pr
     { href: "/", label: t.nav.today, icon: Sun, badge: counts.today },
     { href: "/leads", label: t.nav.leads, icon: Inbox },
     { href: "/schedule", label: t.nav.schedule, icon: CalendarDays },
+    { href: "/reports", label: t.nav.reports, icon: ChartColumn },
     { href: "/team", label: t.nav.team, icon: Users },
   ];
   const isActive = (href: string) =>
@@ -34,7 +35,7 @@ export function Sidebar({ tenantName, displayName, role, aiEnabled, counts }: Pr
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-gradient-to-b from-side-1 to-side-2 text-side-ink">
       <div className="px-5 pt-6 pb-4">
         <p className="font-heading text-xl font-bold tracking-tight text-white">
-          H <span className="text-mint">SCALE</span>
+          Plen<span className="text-mint">um</span>
         </p>
         <p className="mt-1 truncate text-xs text-side-dim">{tenantName}</p>
       </div>

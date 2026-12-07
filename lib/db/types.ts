@@ -23,7 +23,33 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "ai_runs": {
+            "ad_conversion_uploads": {
+                  Row: {
+                    "attempts": number,"conversion": string,"created_at": string,"id": string,"last_error": string | null,"lead_id": string,"occurred_at": string,"request_id": string | null,"sent_at": string | null,"status": string,"tenant_id": string,"updated_at": string,"value_cents": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"conversion": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"lead_id": string,"occurred_at": string,"request_id"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id": string,"updated_at"?: string,"value_cents"?: number | null
+                  }
+                  Update: {
+                    "attempts"?: number,"conversion"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"lead_id"?: string,"occurred_at"?: string,"request_id"?: string | null,"sent_at"?: string | null,"status"?: string,"tenant_id"?: string,"updated_at"?: string,"value_cents"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ad_conversion_uploads_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ad_conversion_uploads_tenant_id_lead_id_fkey"
+      columns: ["tenant_id","lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"ai_runs": {
                   Row: {
                     "cache_read_tokens": number | null,"cache_write_tokens": number | null,"conversation_id": string | null,"created_at": string,"error": string | null,"id": string,"input": NonNullable<Json>,"input_tokens": number | null,"latency_ms": number | null,"lead_id": string | null,"model": string,"output": Json | null,"output_tokens": number | null,"purpose": string,"status": string,"tenant_id": string,"tool_calls": NonNullable<Json>,"trigger_message_id": string | null
                   }
@@ -229,6 +255,84 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"landing_domains": {
+                  Row: {
+                    "created_at": string,"host": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"host": string,"tenant_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"host"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "landing_domains_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"landing_pages": {
+                  Row: {
+                    "content": NonNullable<Json>,"created_at": string,"id": string,"is_active": boolean,"service_type": string,"slug": string,"source_id": string,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"is_active"?: boolean,"service_type"?: string,"slug": string,"source_id": string,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "content"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"is_active"?: boolean,"service_type"?: string,"slug"?: string,"source_id"?: string,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "landing_pages_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "landing_pages_tenant_id_source_id_fkey"
+      columns: ["tenant_id","source_id"]
+isOneToOne: false
+      referencedRelation: "lead_sources"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"lead_attributions": {
+                  Row: {
+                    "created_at": string,"first_seen_at": string | null,"gbraid": string | null,"gclid": string | null,"id": string,"landing_url": string | null,"lead_id": string,"referrer": string | null,"source_id": string | null,"tenant_id": string,"utm_campaign": string | null,"utm_content": string | null,"utm_medium": string | null,"utm_source": string | null,"utm_term": string | null,"wbraid": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"first_seen_at"?: string | null,"gbraid"?: string | null,"gclid"?: string | null,"id"?: string,"landing_url"?: string | null,"lead_id": string,"referrer"?: string | null,"source_id"?: string | null,"tenant_id": string,"utm_campaign"?: string | null,"utm_content"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null,"utm_term"?: string | null,"wbraid"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"first_seen_at"?: string | null,"gbraid"?: string | null,"gclid"?: string | null,"id"?: string,"landing_url"?: string | null,"lead_id"?: string,"referrer"?: string | null,"source_id"?: string | null,"tenant_id"?: string,"utm_campaign"?: string | null,"utm_content"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null,"utm_term"?: string | null,"wbraid"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lead_attributions_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lead_attributions_tenant_id_lead_id_fkey"
+      columns: ["tenant_id","lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "lead_attributions_tenant_id_source_id_fkey"
+      columns: ["tenant_id","source_id"]
+isOneToOne: false
+      referencedRelation: "lead_sources"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"lead_sources": {
                   Row: {
                     "created_at": string,"id": string,"is_active": boolean,"kind": string,"name": string,"public_key_hash": string | null,"slug": string,"tenant_id": string,"updated_at": string
@@ -251,14 +355,14 @@ isOneToOne: false
                   ]
                 },"leads": {
                   Row: {
-                    "address_line1": string | null,"address_line2": string | null,"assigned_user_id": string | null,"city": string | null,"created_at": string,"email": string | null,"first_human_attempt_at": string | null,"first_name": string | null,"id": string,"last_inbound_at": string | null,"last_name": string | null,"last_outbound_at": string | null,"lost_reason": string | null,"next_action": string | null,"next_action_at": string | null,"notes": string,"phone": string,"property_type": string,"qualification": NonNullable<Json>,"service_type": string,"source_id": string | null,"stage": string,"state": string | null,"tenant_id": string,"timezone": string | null,"updated_at": string,"urgency": string,"zip": string | null
+                    "address_line1": string | null,"address_line2": string | null,"assigned_user_id": string | null,"city": string | null,"created_at": string,"deal_value_cents": number | null,"email": string | null,"first_human_attempt_at": string | null,"first_name": string | null,"id": string,"last_inbound_at": string | null,"last_name": string | null,"last_outbound_at": string | null,"lost_reason": string | null,"next_action": string | null,"next_action_at": string | null,"notes": string,"phone": string,"property_type": string,"qualification": NonNullable<Json>,"service_type": string,"source_id": string | null,"stage": string,"state": string | null,"tenant_id": string,"timezone": string | null,"updated_at": string,"urgency": string,"won_at": string | null,"zip": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"assigned_user_id"?: string | null,"city"?: string | null,"created_at"?: string,"email"?: string | null,"first_human_attempt_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_inbound_at"?: string | null,"last_name"?: string | null,"last_outbound_at"?: string | null,"lost_reason"?: string | null,"next_action"?: string | null,"next_action_at"?: string | null,"notes"?: string,"phone": string,"property_type"?: string,"qualification"?: NonNullable<Json>,"service_type"?: string,"source_id"?: string | null,"stage"?: string,"state"?: string | null,"tenant_id": string,"timezone"?: string | null,"updated_at"?: string,"urgency"?: string,"zip"?: string | null
+                    "address_line1"?: string | null,"address_line2"?: string | null,"assigned_user_id"?: string | null,"city"?: string | null,"created_at"?: string,"deal_value_cents"?: number | null,"email"?: string | null,"first_human_attempt_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_inbound_at"?: string | null,"last_name"?: string | null,"last_outbound_at"?: string | null,"lost_reason"?: string | null,"next_action"?: string | null,"next_action_at"?: string | null,"notes"?: string,"phone": string,"property_type"?: string,"qualification"?: NonNullable<Json>,"service_type"?: string,"source_id"?: string | null,"stage"?: string,"state"?: string | null,"tenant_id": string,"timezone"?: string | null,"updated_at"?: string,"urgency"?: string,"won_at"?: string | null,"zip"?: string | null
                   }
                   Update: {
-                    "address_line1"?: string | null,"address_line2"?: string | null,"assigned_user_id"?: string | null,"city"?: string | null,"created_at"?: string,"email"?: string | null,"first_human_attempt_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_inbound_at"?: string | null,"last_name"?: string | null,"last_outbound_at"?: string | null,"lost_reason"?: string | null,"next_action"?: string | null,"next_action_at"?: string | null,"notes"?: string,"phone"?: string,"property_type"?: string,"qualification"?: NonNullable<Json>,"service_type"?: string,"source_id"?: string | null,"stage"?: string,"state"?: string | null,"tenant_id"?: string,"timezone"?: string | null,"updated_at"?: string,"urgency"?: string,"zip"?: string | null
+                    "address_line1"?: string | null,"address_line2"?: string | null,"assigned_user_id"?: string | null,"city"?: string | null,"created_at"?: string,"deal_value_cents"?: number | null,"email"?: string | null,"first_human_attempt_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_inbound_at"?: string | null,"last_name"?: string | null,"last_outbound_at"?: string | null,"lost_reason"?: string | null,"next_action"?: string | null,"next_action_at"?: string | null,"notes"?: string,"phone"?: string,"property_type"?: string,"qualification"?: NonNullable<Json>,"service_type"?: string,"source_id"?: string | null,"stage"?: string,"state"?: string | null,"tenant_id"?: string,"timezone"?: string | null,"updated_at"?: string,"urgency"?: string,"won_at"?: string | null,"zip"?: string | null
                   }
                   Relationships: [
                     {
@@ -467,14 +571,14 @@ isOneToOne: false
                   ]
                 },"tenant_settings": {
                   Row: {
-                    "business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"consent_texts": NonNullable<Json>,"faq": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
+                    "approved_offer_text": string,"business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"consent_texts": NonNullable<Json>,"faq": NonNullable<Json>,"google_ads": NonNullable<Json>,"landing": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
+                    "approved_offer_text"?: string,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
+                    "approved_offer_text"?: string,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

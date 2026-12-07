@@ -1,19 +1,13 @@
 import "server-only";
 
 import { z } from "zod";
+import { SERVICE_TYPES } from "@/lib/leads/services";
 import type { Db } from "@/lib/db/admin";
 import { businessHoursSchema, timeWindowSchema } from "@/lib/sms/time-windows";
 
 /** Validated view of tenant_settings (jsonb columns are checked here, not trusted). */
 const serviceSchema = z.object({
-  key: z.enum([
-    "repair",
-    "replacement",
-    "new_installation",
-    "maintenance",
-    "duct_cleaning",
-    "other",
-  ]),
+  key: z.enum(SERVICE_TYPES),
   name: z.string().min(1),
   questions: z.array(z.string().min(1)),
 });
@@ -29,6 +23,7 @@ const tenantSettingsSchema = z.object({
   quiet_hours: timeWindowSchema,
   templates: z.record(z.string(), z.string()),
   consent_texts: z.record(z.string(), z.string()),
+  approved_offer_text: z.string(),
 });
 
 export type TenantSettings = z.infer<typeof tenantSettingsSchema>;
@@ -51,7 +46,7 @@ export async function loadTenantContext(db: Db, tenantId: string): Promise<Tenan
   const { data, error } = await db
     .from("tenants")
     .select(
-      "id, name, timezone, status, ai_enabled, tenant_settings (business_hours, services, service_zips, faq, tone, quiet_hours, templates, consent_texts)",
+      "id, name, timezone, status, ai_enabled, tenant_settings (business_hours, services, service_zips, faq, tone, quiet_hours, templates, consent_texts, approved_offer_text)",
     )
     .eq("id", tenantId)
     .single();

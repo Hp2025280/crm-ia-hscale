@@ -49,6 +49,12 @@ export const serverEnvSchema = publicEnvSchema.extend({
     .optional()
     .or(z.literal("").transform(() => undefined)),
 
+  // Google Ads offline conversions (Phase 4c): Data Manager API service account key (the whole
+  // JSON, one line). Empty = conversions stay queued in ad_conversion_uploads.
+  GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON: optionalString,
+  // "1" = send with validateOnly (Google checks the request but records nothing).
+  GOOGLE_DATA_MANAGER_VALIDATE_ONLY: optionalString,
+
   // Google Calendar OAuth (after MVP)
   GOOGLE_OAUTH_CLIENT_ID: optionalString,
   GOOGLE_OAUTH_CLIENT_SECRET: optionalString,

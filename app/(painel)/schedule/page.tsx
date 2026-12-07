@@ -22,7 +22,7 @@ import { getPanelContext } from "@/lib/panel/session";
 import { ConfirmVisitForm } from "./confirm-visit-form";
 import { VisitActions } from "./visit-actions";
 
-export const metadata = { title: "Schedule — H SCALE" };
+export const metadata = { title: "Schedule — Plenum" };
 
 export default function SchedulePage() {
   return (
