@@ -5,7 +5,14 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/db/server";
 
-export type PanelRole = "owner" | "manager" | "agent";
+import type { Role } from "@/lib/leads/stages";
+
+export type PanelRole = Role;
+
+/** Owners and managers run the company settings (AI switch, team). */
+export function isManager(role: PanelRole): boolean {
+  return role === "owner" || role === "manager";
+}
 
 export type PanelContext = {
   /** Supabase client acting as the signed-in user (RLS applies). */
@@ -58,3 +65,8 @@ export const getPanelContext = cache(async (): Promise<PanelContext> => {
     },
   };
 });
+
+/** Pages a role may not open send the user back to My Day (e.g. technicians only see the agenda). */
+export function requireRole(ctx: PanelContext, roles: PanelRole[]): void {
+  if (!roles.includes(ctx.role)) redirect("/");
+}

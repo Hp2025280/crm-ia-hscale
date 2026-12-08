@@ -35,7 +35,7 @@ beforeAll(async () => {
     await admin
       .from("memberships")
       .insert([
-        { tenant_id: a.tenantId, user_id: agentA.userId, role: "agent" },
+        { tenant_id: a.tenantId, user_id: agentA.userId, role: "office" },
         { tenant_id: b.tenantId, user_id: ownerB.userId, role: "owner" },
       ])
       .select(),

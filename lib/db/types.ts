@@ -89,17 +89,23 @@ isOneToOne: false
                   ]
                 },"appointment_requests": {
                   Row: {
-                    "cancel_reason": string | null,"confirmed_by": string | null,"confirmed_end": string | null,"confirmed_start": string | null,"created_at": string,"created_by": string,"external_calendar_ref": string | null,"id": string,"lead_id": string,"preferred_date": string | null,"preferred_notes": string | null,"preferred_period": string,"service_type": string,"status": string,"technician_name": string | null,"tenant_id": string,"updated_at": string
+                    "cancel_reason": string | null,"confirmed_by": string | null,"confirmed_end": string | null,"confirmed_start": string | null,"created_at": string,"created_by": string,"external_calendar_ref": string | null,"id": string,"lead_id": string,"preferred_date": string | null,"preferred_notes": string | null,"preferred_period": string,"service_type": string,"status": string,"technician_name": string | null,"technician_user_id": string | null,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"confirmed_by"?: string | null,"confirmed_end"?: string | null,"confirmed_start"?: string | null,"created_at"?: string,"created_by": string,"external_calendar_ref"?: string | null,"id"?: string,"lead_id": string,"preferred_date"?: string | null,"preferred_notes"?: string | null,"preferred_period"?: string,"service_type"?: string,"status"?: string,"technician_name"?: string | null,"tenant_id": string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"confirmed_by"?: string | null,"confirmed_end"?: string | null,"confirmed_start"?: string | null,"created_at"?: string,"created_by": string,"external_calendar_ref"?: string | null,"id"?: string,"lead_id": string,"preferred_date"?: string | null,"preferred_notes"?: string | null,"preferred_period"?: string,"service_type"?: string,"status"?: string,"technician_name"?: string | null,"technician_user_id"?: string | null,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"confirmed_by"?: string | null,"confirmed_end"?: string | null,"confirmed_start"?: string | null,"created_at"?: string,"created_by"?: string,"external_calendar_ref"?: string | null,"id"?: string,"lead_id"?: string,"preferred_date"?: string | null,"preferred_notes"?: string | null,"preferred_period"?: string,"service_type"?: string,"status"?: string,"technician_name"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                    "cancel_reason"?: string | null,"confirmed_by"?: string | null,"confirmed_end"?: string | null,"confirmed_start"?: string | null,"created_at"?: string,"created_by"?: string,"external_calendar_ref"?: string | null,"id"?: string,"lead_id"?: string,"preferred_date"?: string | null,"preferred_notes"?: string | null,"preferred_period"?: string,"service_type"?: string,"status"?: string,"technician_name"?: string | null,"technician_user_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "appointment_requests_technician_fkey"
+      columns: ["tenant_id","technician_user_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
       foreignKeyName: "appointment_requests_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
@@ -333,6 +339,32 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"lead_quotes": {
+                  Row: {
+                    "created_at": string,"lead_id": string,"options": NonNullable<Json>,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"lead_id": string,"options"?: NonNullable<Json>,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"lead_id"?: string,"options"?: NonNullable<Json>,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lead_quotes_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lead_quotes_tenant_id_lead_id_fkey"
+      columns: ["tenant_id","lead_id"]
+isOneToOne: true
+      referencedRelation: "leads"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"lead_sources": {
                   Row: {
                     "created_at": string,"id": string,"is_active": boolean,"kind": string,"name": string,"public_key_hash": string | null,"slug": string,"tenant_id": string,"updated_at": string
@@ -517,6 +549,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"report_photos": {
+                  Row: {
+                    "category": string,"content_type": string,"created_at": string,"id": string,"report_id": string,"size_bytes": number,"storage_path": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category"?: string,"content_type": string,"created_at"?: string,"id"?: string,"report_id": string,"size_bytes": number,"storage_path": string,"tenant_id": string
+                  }
+                  Update: {
+                    "category"?: string,"content_type"?: string,"created_at"?: string,"id"?: string,"report_id"?: string,"size_bytes"?: number,"storage_path"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "report_photos_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "report_photos_tenant_id_report_id_fkey"
+      columns: ["tenant_id","report_id"]
+isOneToOne: false
+      referencedRelation: "visit_reports"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"scheduled_jobs": {
                   Row: {
                     "created_at": string,"cycle": number,"id": string,"inngest_event_id": string | null,"kind": string,"lead_id": string,"run_at": string,"skip_reason": string | null,"status": string,"step_key": string,"tenant_id": string,"updated_at": string
@@ -569,16 +627,42 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
-                },"tenant_settings": {
+                },"tasks": {
                   Row: {
-                    "approved_offer_text": string,"business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"consent_texts": NonNullable<Json>,"faq": NonNullable<Json>,"google_ads": NonNullable<Json>,"landing": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
+                    "assigned_user_id": string | null,"created_at": string,"created_by": string | null,"done_at": string | null,"due_at": string,"id": string,"lead_id": string | null,"tenant_id": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_offer_text"?: string,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
+                    "assigned_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"done_at"?: string | null,"due_at": string,"id"?: string,"lead_id"?: string | null,"tenant_id": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "approved_offer_text"?: string,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
+                    "assigned_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"done_at"?: string | null,"due_at"?: string,"id"?: string,"lead_id"?: string | null,"tenant_id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tasks_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tasks_tenant_id_lead_id_fkey"
+      columns: ["tenant_id","lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"tenant_settings": {
+                  Row: {
+                    "approved_offer_text": string,"automations": NonNullable<Json>,"business_hours": NonNullable<Json>,"cadence": NonNullable<Json>,"consent_texts": NonNullable<Json>,"faq": NonNullable<Json>,"financing": NonNullable<Json>,"google_ads": NonNullable<Json>,"landing": NonNullable<Json>,"quiet_hours": NonNullable<Json>,"recovery_cadence": NonNullable<Json>,"service_zips": (string)[],"services": NonNullable<Json>,"templates": NonNullable<Json>,"tenant_id": string,"tone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_offer_text"?: string,"automations"?: NonNullable<Json>,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"financing"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"recovery_cadence"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id": string,"tone"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "approved_offer_text"?: string,"automations"?: NonNullable<Json>,"business_hours"?: NonNullable<Json>,"cadence"?: NonNullable<Json>,"consent_texts"?: NonNullable<Json>,"faq"?: NonNullable<Json>,"financing"?: NonNullable<Json>,"google_ads"?: NonNullable<Json>,"landing"?: NonNullable<Json>,"quiet_hours"?: NonNullable<Json>,"recovery_cadence"?: NonNullable<Json>,"service_zips"?: (string)[],"services"?: NonNullable<Json>,"templates"?: NonNullable<Json>,"tenant_id"?: string,"tone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -616,6 +700,38 @@ isOneToOne: true
                   }
                   Relationships: [
                     
+                  ]
+                },"visit_reports": {
+                  Row: {
+                    "appointment_id": string | null,"author_user_id": string | null,"created_at": string,"customer_notes": string,"diagnosis": string,"id": string,"lead_id": string,"lost_reason": string | null,"next_date": string | null,"next_step": string | null,"objections": (string)[],"outcome": string,"quote_cents": number | null,"recommended": string,"tenant_id": string,"updated_at": string,"work": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "appointment_id"?: string | null,"author_user_id"?: string | null,"created_at"?: string,"customer_notes"?: string,"diagnosis"?: string,"id"?: string,"lead_id": string,"lost_reason"?: string | null,"next_date"?: string | null,"next_step"?: string | null,"objections"?: (string)[],"outcome": string,"quote_cents"?: number | null,"recommended"?: string,"tenant_id": string,"updated_at"?: string,"work"?: string
+                  }
+                  Update: {
+                    "appointment_id"?: string | null,"author_user_id"?: string | null,"created_at"?: string,"customer_notes"?: string,"diagnosis"?: string,"id"?: string,"lead_id"?: string,"lost_reason"?: string | null,"next_date"?: string | null,"next_step"?: string | null,"objections"?: (string)[],"outcome"?: string,"quote_cents"?: number | null,"recommended"?: string,"tenant_id"?: string,"updated_at"?: string,"work"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "visit_reports_tenant_id_appointment_id_fkey"
+      columns: ["tenant_id","appointment_id"]
+isOneToOne: false
+      referencedRelation: "appointment_requests"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "visit_reports_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "visit_reports_tenant_id_lead_id_fkey"
+      columns: ["tenant_id","lead_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["tenant_id","id"]
+    }
                   ]
                 }
           }

@@ -4,6 +4,10 @@
  * tenant's templates.
  */
 
+import { type PlDictionary, plEn, plPt } from "./plenum";
+import { type Pl2Dictionary, pl2En, pl2Pt } from "./plenum2";
+import { type Pl3Dictionary, pl3En, pl3Pt } from "./plenum3";
+
 export const LOCALES = ["en", "pt"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
@@ -14,6 +18,9 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 const en = {
+  pl: plEn as PlDictionary,
+  pl2: pl2En as Pl2Dictionary,
+  pl3: pl3En as Pl3Dictionary,
   nav: {
     today: "My Day",
     leads: "Leads",
@@ -92,6 +99,14 @@ const en = {
     noName: "No name",
     campaign: "Campaign",
     clearFilter: "clear filter",
+    board: "Pipeline",
+    list: "List",
+    dropHere: "Drag leads here",
+    wonTitle: "Mark as won",
+    wonPrompt:
+      "What is the deal value for {name}? It is required and goes to the revenue report and Google Ads.",
+    markWon: "Mark as won",
+    cancel: "Cancel",
   },
   conversion: {
     qualified: "Qualified",
@@ -123,13 +138,16 @@ const en = {
       "Sent automatically when an ad lead becomes qualified, has a visit confirmed or is won.",
   },
   stage: {
-    new: "New",
+    new: "New Lead",
     contacting: "Contacting",
     qualified: "Qualified",
-    appointment_requested: "Visit requested",
-    appointment_confirmed: "Visit confirmed",
-    won: "Won",
-    lost: "Lost",
+    appointment_requested: "Visit Requested",
+    appointment_confirmed: "Appointment Booked",
+    visited: "Visit Completed",
+    estimate: "Estimate Sent",
+    recovery: "Sales Recovery",
+    won: "Closed Won",
+    lost: "Closed Lost",
     dormant: "Dormant",
   },
   service: {
@@ -267,13 +285,25 @@ const en = {
     inviteSubmit: "Send invite",
     invited: "Invite sent.",
     ownerOnly: "Only owners can change the team.",
-    roles: { owner: "Owner", manager: "Manager", agent: "Agent" },
+    roles: {
+      owner: "Owner",
+      manager: "Manager",
+      sales: "Sales",
+      tech: "Technician",
+      office: "Front desk",
+    },
     you: "you",
     invalidPhone: "Use a US phone number, e.g. (617) 555-0123.",
     lastOwner: "The company needs at least one owner.",
   },
   event: {
     lead_created: "Lead created",
+    visit_report: "Visit report",
+    follow_up_attempt: "Follow-up attempt",
+    reactivated: "Reactivated",
+    quote_updated: "Quote updated",
+    booking_outside_area: "Booking outside the service area",
+    appointment_change_requested: "Visit change requested",
     form_resubmitted: "Form sent again",
     opted_out: "Opted out of SMS",
     opted_in: "Opted back in to SMS",
@@ -286,6 +316,7 @@ const en = {
     stage_changed: "Stage changed",
     call_started: "Call started",
     call_completed: "Call finished",
+    note: "Note",
   },
   actor: { system: "System", ai: "AI", human: "Team", lead: "Lead" },
   conversationState: {
@@ -317,6 +348,9 @@ const en = {
 export type Dictionary = typeof en;
 
 const pt: Dictionary = {
+  pl: plPt,
+  pl2: pl2Pt,
+  pl3: pl3Pt,
   nav: {
     today: "Meu Dia",
     leads: "Leads",
@@ -395,6 +429,14 @@ const pt: Dictionary = {
     noName: "Sem nome",
     campaign: "Campanha",
     clearFilter: "limpar filtro",
+    board: "Pipeline",
+    list: "Lista",
+    dropHere: "Arraste leads para cá",
+    wonTitle: "Marcar como ganho",
+    wonPrompt:
+      "Qual o valor do negócio de {name}? É obrigatório e vai para o relatório de receita e o Google Ads.",
+    markWon: "Marcar como ganho",
+    cancel: "Cancelar",
   },
   conversion: {
     qualified: "Qualificado",
@@ -426,13 +468,16 @@ const pt: Dictionary = {
       "Enviadas automaticamente quando um lead de anúncio é qualificado, tem visita confirmada ou é ganho.",
   },
   stage: {
-    new: "Novo",
-    contacting: "Em contato",
+    new: "Novo Lead",
+    contacting: "Em Contato",
     qualified: "Qualificado",
-    appointment_requested: "Visita pedida",
-    appointment_confirmed: "Visita confirmada",
-    won: "Ganho",
-    lost: "Perdido",
+    appointment_requested: "Visita Pedida",
+    appointment_confirmed: "Visita Agendada",
+    visited: "Visita Realizada",
+    estimate: "Orçamento Enviado",
+    recovery: "Recuperação de Vendas",
+    won: "Fechado Ganho",
+    lost: "Fechado Perdido",
     dormant: "Dormente",
   },
   service: {
@@ -570,13 +615,26 @@ const pt: Dictionary = {
     inviteSubmit: "Enviar convite",
     invited: "Convite enviado.",
     ownerOnly: "Só donos podem alterar a equipe.",
-    roles: { owner: "Dono", manager: "Gerente", agent: "Atendente" },
+    roles: {
+      owner: "Dono",
+      manager: "Gestor",
+      sales: "Vendedor",
+      tech: "Técnico",
+      office: "Atendimento",
+    },
     you: "você",
     invalidPhone: "Use um telefone dos EUA, ex.: (617) 555-0123.",
     lastOwner: "A empresa precisa de pelo menos um dono.",
   },
   event: {
     lead_created: "Lead criado",
+    visit_report: "Relatório de visita",
+    follow_up_attempt: "Tentativa de follow-up",
+    reactivated: "Reativado",
+    quote_updated: "Orçamento atualizado",
+    booking_outside_area: "Agendamento fora da área atendida",
+    appointment_change_requested: "Pediu mudança na visita",
+    callback_requested: "Pediu retorno",
     form_resubmitted: "Formulário enviado de novo",
     opted_out: "Descadastrou do SMS",
     opted_in: "Voltou a aceitar SMS",
@@ -584,11 +642,11 @@ const pt: Dictionary = {
     appointment_requested: "Visita pedida",
     appointment_confirmed: "Visita confirmada",
     appointment_status_changed: "Visita atualizada",
-    callback_requested: "Pediu retorno",
     conversation_state_changed: "Conversa",
     stage_changed: "Etapa alterada",
     call_started: "Ligação iniciada",
     call_completed: "Ligação encerrada",
+    note: "Nota",
   },
   actor: { system: "Sistema", ai: "IA", human: "Equipe", lead: "Lead" },
   conversationState: {

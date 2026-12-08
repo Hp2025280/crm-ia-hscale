@@ -175,7 +175,12 @@ values
   ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000001',
    'manual', 'Manual entry', 'manual', null),
   ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000001',
-   'landing-pages', 'Landing pages (ads)', 'web_form', null);
+   'landing-pages', 'Landing pages (ads)', 'web_form', null),
+  -- Public pages on the landing hosts (/book and /callback), found by slug.
+  ('00000000-0000-4000-8000-000000000205', '00000000-0000-4000-8000-000000000001',
+   'booking-page', 'Booking link', 'web_form', null),
+  ('00000000-0000-4000-8000-000000000206', '00000000-0000-4000-8000-000000000001',
+   'callback-page', 'Call-back link', 'web_form', null);
 
 -- Landing pages. Production host go.highflowhvac.com (DNS pending); the .localhost host works in
 -- any browser without editing /etc/hosts.
@@ -235,4 +240,4 @@ values
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000301',
    'owner', 'Vitor (dev)', false),
   ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000302',
-   'agent', 'Julia (dev)', false);
+   'office', 'Julia (dev)', false);

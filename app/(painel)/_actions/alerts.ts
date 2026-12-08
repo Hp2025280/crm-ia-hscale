@@ -18,3 +18,16 @@ export async function acknowledgeAlert(alertId: string): Promise<{ ok: boolean }
   refresh();
   return { ok: true };
 }
+
+/** Bell menu "Mark all as read": acknowledges every open alert of the company. */
+export async function acknowledgeAllAlerts(): Promise<{ ok: boolean }> {
+  const ctx = await getPanelContext();
+  const { error } = await ctx.db
+    .from("staff_alerts")
+    .update({ acknowledged_at: new Date().toISOString(), acknowledged_by: ctx.userId })
+    .eq("tenant_id", ctx.tenantId)
+    .is("acknowledged_at", null);
+  if (error) throw error;
+  refresh();
+  return { ok: true };
+}

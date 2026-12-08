@@ -23,11 +23,7 @@ const confirmSchema = z.object({
   date: z.iso.date(),
   start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  technician: z
-    .string()
-    .trim()
-    .max(80)
-    .transform((v) => (v === "" ? null : v)),
+  technicianId: z.union([z.literal(""), z.uuid()]),
 });
 
 /**
@@ -40,11 +36,23 @@ export async function confirmAppointment(form: {
   date: string;
   start: string;
   end: string;
-  technician: string;
+  technicianId: string;
 }): Promise<ConfirmResult> {
   const parsed = confirmSchema.safeParse(form);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const ctx = await getPanelContext();
+  // The technician is a member of the same company; their name goes into the visit (and SMS).
+  let technician: { id: string; name: string } | null = null;
+  if (parsed.data.technicianId) {
+    const { data: member } = await ctx.db
+      .from("memberships")
+      .select("user_id, display_name")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("user_id", parsed.data.technicianId)
+      .maybeSingle();
+    if (!member) return { ok: false, error: "invalid" };
+    technician = { id: member.user_id, name: member.display_name };
+  }
   const tz = ctx.tenant.timezone;
   const start = zonedTimeToUtc(parsed.data.date, parsed.data.start, tz);
   const end = zonedTimeToUtc(parsed.data.date, parsed.data.end, tz);
@@ -57,7 +65,8 @@ export async function confirmAppointment(form: {
       status: "confirmed",
       confirmed_start: start.toISOString(),
       confirmed_end: end.toISOString(),
-      technician_name: parsed.data.technician,
+      technician_user_id: technician?.id ?? null,
+      technician_name: technician?.name ?? null,
     })
     .eq("tenant_id", ctx.tenantId)
     .eq("id", parsed.data.id)
@@ -150,7 +159,7 @@ export async function setVisitStatus(
     .eq("tenant_id", ctx.tenantId)
     .eq("id", parsed.data.id)
     .in("status", allowedFrom)
-    .select("id, lead_id")
+    .select("id, lead_id, leads (stage)")
     .maybeSingle();
   if (error) throw error;
   if (!visit) return { ok: false };
@@ -158,6 +167,19 @@ export async function setVisitStatus(
     toValue: parsed.data.status,
     data: { appointment_id: visit.id },
   });
+  // Completing the visit moves the lead to "Visit completed" (Plenum's funnel).
+  if (parsed.data.status === "completed" && visit.leads?.stage === "appointment_confirmed") {
+    const { error: stageError } = await ctx.db
+      .from("leads")
+      .update({ stage: "visited" })
+      .eq("tenant_id", ctx.tenantId)
+      .eq("id", visit.lead_id);
+    if (stageError) throw stageError;
+    await logHumanEvent(ctx, visit.lead_id, "stage_changed", {
+      fromValue: "appointment_confirmed",
+      toValue: "visited",
+    });
+  }
   refresh();
   return { ok: true };
 }

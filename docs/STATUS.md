@@ -4,6 +4,125 @@ _Última atualização: 2026-12-07_
 
 ## Onde paramos
 
+**V4 da reconstrução visual Plenum concluída — reconstrução V1–V4 completa** (2026-12-07, não
+commitada).
+
+- **Páginas públicas** no domínio das landing pages (o servidor descobre a empresa pelo domínio,
+  nunca por campo da página):
+  - **Agendar** (`/book`, ex.: `go.highflowhvac.com/book`): o cliente escolhe o dia (só dias com
+    horário comercial, a partir de amanhã, até 10 dias) e manhã/tarde, preenche nome, telefone,
+    endereço, ZIP, serviço e observações e marca o consentimento. Vira **pedido de visita**
+    (`created_by = 'lead'`); a tela diz que a equipe vai confirmar o horário. Se o lead já tem
+    pedido aberto, a nova preferência atualiza o pedido (visita confirmada vira "pediu mudança").
+    ZIP fora da área: o lead é salvo, sem pedido de visita.
+  - **Me ligue** (`/callback`): nome, telefone, serviço, melhor horário e observações. Lead novo
+    segue o fluxo de novo lead (alerta + 1ª ligação); lead existente ganha tarefa de retorno e alerta.
+  - Os dois usam o mesmo núcleo dos formulários (`submitLeadForm`): consentimento gravado com o
+    texto da versão do servidor, IP, user agent e página; antispam por campo invisível; EN/PT.
+- **Configurações → Links públicos**: links de cada domínio com copiar/abrir.
+- Origens novas "Booking link" e "Call-back link" (`lead_sources` por slug `booking-page` /
+  `callback-page`; no seed para a High Flow).
+- Migration `20261208000004_public_pages.sql`: `appointment_requests.created_by` aceita `lead`.
+- Testes: 126 unitários + 70 de banco passando; as duas páginas testadas no navegador
+  (`http://go.highflowhvac.localhost:3000/book` e `/callback`) com dados desfeitos depois.
+- Limitações: sem limite de envios por IP (igual às landing pages); observações do formulário não
+  passam pela detecção de emergência (igual ao formulário do site).
+
+Próximo: commit da reconstrução (V1–V4), depois Fase 5 (cadência automática + lembrete da visita)
+ou 4b.
+
+## V3 do Plenum (2026-12-07)
+
+**V3 da reconstrução visual Plenum concluída** (2026-12-07, não commitada).
+
+- **Relatórios de Visita** (`/reports`, todos os papéis; técnico vê só os próprios): lista com
+  filtro por resultado, card "Visitas aguardando relatório" e ficha do relatório (`?report=`) com
+  fotos. O formulário tem diagnóstico, serviço feito, recomendação, valor (só o dono), observações,
+  objeções, resultado, motivo (obrigatório se não fechou), próximo passo e data. **Ditado:** o
+  técnico fala (microfone do navegador) ou cola as anotações e a IA (Haiku, `structureReport` em
+  `lib/ai/client.ts`) preenche os campos sem inventar; sempre revisar antes de salvar (fica em
+  `ai_runs`). **Fotos** por tipo (antes, durante, depois, problema, etiqueta): reduzidas no navegador
+  e guardadas no bucket privado `visit-photos`, abertas por link assinado de 10 min. Salvar conclui
+  a visita e move o lead (ganho, perdido, orçamento, recuperação) com próxima ação.
+- **Recuperação de Vendas** (`/recovery`, equipe de campo; vendedor vê só os próprios): KPIs
+  (potencial em aberto, atrasados, para hoje, recuperado 90 dias), lista priorizada (valor, atraso,
+  temperatura) com "Registrar contato", simulador de financiamento e ganho/perdido; aba da cadência
+  de follow-up (editável por dono/gestor) e aba de reativação (perdidos há 45+ dias ou parados).
+  Registrar contato agenda a próxima ação pela cadência — **não envia nada sozinho** (Fase 5).
+- **Orçamento de 4 opções** na ficha do lead (Essencial, Intermediária A/B, Premium): o dono edita
+  descrição, preço e garantia, marca "Cliente escolheu" (vira o valor do negócio); os demais só veem.
+- **Simulador de financiamento** na ficha, no orçamento e na Recuperação; planos editáveis em
+  Configurações. Só estimativa: o texto pode ser copiado, não é enviado pelo navegador.
+- Motivos de perda viraram lista fixa (preço, concorrente, momento, sem financiamento, etc.).
+- Migration `20261208000003_visit_reports_recovery.sql`: `visit_reports`, `report_photos`,
+  `lead_quotes`, bucket `visit-photos`, `tenant_settings.financing` e `recovery_cadence`.
+  Relatório só é gravado pelo próprio autor (RLS); fotos, orçamento e planos só por server actions
+  que checam papel (`_actions/reports.ts`, `_actions/recovery.ts`). Limite de corpo de server action
+  subiu para 4 MB (`next.config.ts`).
+- Testes: 121 unitários + 69 de banco passando; telas conferidas no navegador (IA preencheu um
+  relatório real, foto subiu, contato registrado, orçamento e planos salvos — dados de teste desfeitos).
+- Limitações: áudio gravado ainda não é guardado (só ditado → texto); foto HEIC só sobe se for
+  pequena (o navegador nem sempre converte); a restrição do técnico é na tela (a leitura no banco é
+  por empresa).
+
+## V2 do Plenum (2026-12-07)
+
+**V2 da reconstrução visual Plenum concluída** (2026-12-07, não commitada). Novas telas no menu,
+com as mesmas permissões do Plenum:
+
+- **Dashboard** (`/dashboard`, dono/gestor/vendedor; vendedor vê só os próprios leads): período
+  7D/30D/90D/Todos, "Dinheiro na mesa", 12 KPIs com variação vs período anterior, receita no tempo,
+  funil, novos leads no tempo, motivos de perda, tabelas por funcionário e por origem. Cálculos em
+  `lib/panel/metrics.ts` (receita conta pela data do ganho; "recuperada" = passou por Recuperação).
+- **Configurações** (`/settings`, dono/gestor): nome e fuso da empresa, horário comercial (dias +
+  um horário, tira o "provisório"), perguntas de cada serviço, ZIPs atendidos e modelos de SMS.
+  Modelos validam variáveis permitidas e exigem "STOP" nas boas-vindas; HELP, STOP/START e
+  emergência ficam travados (só a equipe H SCALE altera).
+- **Automações** (`/automations`, dono/gestor): 5 automações com liga/desliga e prazo, cadência de
+  novo lead passo a passo (liga/desliga + dias), origens de lead e atividade recente. **Já valem
+  hoje:** SMS de alerta de novo lead, tarefa da 1ª ligação e SMS de boas-vindas (`new-lead.ts`). As
+  demais ficam salvas e marcadas "Fase 5".
+- **Playbook** (`/playbook`, todos): 7 abas com o conteúdo do Plenum em EN/PT (`lib/playbook/content.ts`),
+  copiar script, checklist e treinamento com progresso salvo no aparelho.
+- **Campanhas** no visual Plenum; componentes antigos do painel removidos.
+- Migration `20261208000002_panel_settings.sql`: coluna `tenant_settings.automations`. Escrita das
+  configurações só por server actions que checam o papel (`app/(painel)/_actions/settings.ts`).
+- Testes: 111 unitários + 64 de banco passando; telas conferidas no navegador.
+- Limitações: horário comercial editável como um único horário para os dias abertos; "Playbook da
+  empresa" e scripts personalizados ainda sem cadastro (vem depois).
+
+## V1 do Plenum (2026-12-07)
+
+**V1 da reconstrução visual Plenum concluída** (2026-12-07, não commitada). O painel agora tem o
+visual exato do Plenum (CSS portado em `app/plenum.css`, escopo `.pl`; ícones em
+`components/plenum/`), com os mesmos dados e regras de antes:
+
+- **Login**, menu lateral com contadores, barra superior (EN/PT, sino de alertas, menu do usuário
+  com IA liga/desliga e senha) e tela de carregamento.
+- **Meu Dia:** saudação com números do dia, "Dinheiro na mesa" (valor por etapa), novos leads,
+  visitas de hoje, ligações, pedidos de visita, conversas aguardando, alertas e **tarefas** (tabela
+  nova `tasks`: criar, concluir, excluir).
+- **Leads:** kanban com as 11 etapas (Plenum + Visita Pedida + Dormente), filtros (responsável,
+  origem, período), seta "próxima etapa", lista; **ficha lateral** (`/leads?lead=<id>`) com dados,
+  responsável, valor, ganho (pede valor) / perdido (pede motivo), mensagens, visitas, ligações,
+  origem do anúncio, consentimento e histórico com notas. `/leads/<id>` redireciona para a ficha.
+- **Mensagens:** lista + conversa, assumir/devolver para a IA, resolver handoff, mensagens rápidas
+  dos modelos do tenant. Envio só pela porta única (os links "SMS"/"abrir no celular" do Plenum
+  foram retirados).
+- **Agenda:** semana, filtro por técnico, pedidos da IA → confirmar (data, horário, técnico da
+  equipe) → SMS; ficha da visita (concluir → lead vai para "Visita Realizada", não compareceu,
+  cancelar). Técnico agora é usuário (`appointment_requests.technician_user_id`).
+- **Equipe:** cartões com números de 30 dias, editar/convidar em janela, 5 papéis (dono, gestor,
+  vendedor, técnico, atendimento). Técnico vê só Meu Dia e a própria agenda (Leads, Mensagens,
+  Equipe e Campanhas redirecionam).
+- Migration `20261208000001_plenum_ui.sql`: etapas, papéis (`agent` → `office`), `tasks`, técnico na visita.
+- Testes: 103 unitários + 62 de banco passando; telas conferidas no navegador.
+- Pendências conhecidas: a restrição do técnico é feita nas páginas, não no RLS; tela Campanhas
+  ainda no visual antigo (vira parte do Dashboard no V2).
+
+
+## Antes (Fase 4c)
+
 **Fase 4c (Google Ads e atribuição) concluída no código** (2026-12-07). Progresso estimado:
 **~88% do MVP enxuto** (Fases 0–3 + 4a + 4c). Falta configurar a conta Google e o DNS (SETUP §6b).
 
@@ -19,6 +138,8 @@ _Última atualização: 2026-12-07_
   `integration_errors`). Sem a chave do Google, tudo fica na fila e sai depois.
 - **Painel:** valor do negócio (obrigatório para "Ganho"), bloco "Origem" na ficha, filtro por
   campanha em Leads e tela **Campanhas** (leads, qualificados, visitas, ganhos e receita por campanha).
+- **Leads em pipeline** (padrão; "Lista" continua disponível): arrastar o card muda a etapa; soltar em
+  **Ganho** abre janela pedindo o valor (obrigatório, checado também no servidor).
 - **IA:** 4 serviços novos (heat pump, mini-split, híbrido, qualidade do ar) e texto aprovado de
   estimate grátis/financiamento — só esse texto exato passa pela trava de preços.
 - Testes: 103 unitários + 62 de banco passando. Verificado no navegador: landing → lead com gclid →

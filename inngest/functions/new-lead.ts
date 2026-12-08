@@ -11,6 +11,7 @@ import {
   nextBusinessOpening,
   nextQuietHoursOpening,
 } from "@/lib/sms/time-windows";
+import { isStepEnabled } from "@/lib/tenant/editable";
 import { loadTenantContext } from "@/lib/tenant/settings";
 
 /**
@@ -19,7 +20,8 @@ import { loadTenantContext } from "@/lib/tenant/settings";
  *   2. create the "first call" task (now, or at the next business opening)
  *   3. send the welcome SMS (in-hours or after-hours text), waiting for the quiet-hours
  *      window when needed
- * The rest of the cadence is Phase 5.
+ * Owners can switch off the alert SMS, the first-call task and the welcome SMS on the
+ * Automations page. The rest of the cadence is Phase 5.
  */
 export const newLead = inngest.createFunction(
   { id: "new-lead", triggers: [leadCreated], concurrency: { key: "event.data.leadId", limit: 1 } },
@@ -48,6 +50,9 @@ export const newLead = inngest.createFunction(
         firstName: lead.data.first_name,
         maskedPhone: maskPhone(lead.data.phone),
         serviceType: lead.data.service_type,
+        alertSms: tenant.settings.automations.new_lead_alert.on,
+        firstCall: isStepEnabled(tenant.settings.cadence, "first_call"),
+        welcome: isStepEnabled(tenant.settings.cadence, "welcome_sms"),
       };
     });
 
@@ -60,20 +65,23 @@ export const newLead = inngest.createFunction(
         kind: "new_lead",
         title: `New lead: ${ctx.firstName ?? "unknown name"}${service}`,
         body: ctx.inBusinessHours ? `Call now. Phone ${ctx.maskedPhone}` : "Arrived after hours",
-        sms: ctx.inBusinessHours,
+        sms: ctx.inBusinessHours && ctx.alertSms,
       });
     });
 
-    await step.run("create-first-call-task", async () => {
-      const { error } = await db.from("call_tasks").insert({
-        tenant_id: tenantId,
-        lead_id: leadId,
-        kind: "first_call",
-        due_at: ctx.firstCallDueAt,
+    if (ctx.firstCall)
+      await step.run("create-first-call-task", async () => {
+        const { error } = await db.from("call_tasks").insert({
+          tenant_id: tenantId,
+          lead_id: leadId,
+          kind: "first_call",
+          due_at: ctx.firstCallDueAt,
+        });
+        // 23505: the task already exists (retry) — fine.
+        if (error && error.code !== "23505") throw error;
       });
-      // 23505: the task already exists (retry) — fine.
-      if (error && error.code !== "23505") throw error;
-    });
+
+    if (!ctx.welcome) return { welcome: "disabled", inBusinessHours: ctx.inBusinessHours };
 
     // Welcome SMS respects the quiet-hours window in the lead's timezone.
     const waitUntil = await step.run("check-quiet-hours", async () => {

@@ -1,5 +1,6 @@
 "use server";
 
+import { ROLES } from "@/lib/leads/stages";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/db/admin";
@@ -14,7 +15,7 @@ import { toE164 } from "@/lib/sms/phone";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const roleSchema = z.enum(["owner", "manager", "agent"]);
+const roleSchema = z.enum(ROLES);
 
 const memberSchema = z.object({
   displayName: z.string().trim().min(1).max(80),

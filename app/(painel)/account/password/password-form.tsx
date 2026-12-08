@@ -2,8 +2,6 @@
 
 import { useActionState } from "react";
 import { useI18n } from "@/components/panel/i18n-provider";
-import { inputClass } from "@/components/panel/styles";
-import { Button } from "@/components/ui/button";
 import { type PasswordState, setPassword } from "./actions";
 
 export function PasswordForm() {
@@ -12,33 +10,37 @@ export function PasswordForm() {
     error: null,
   });
   return (
-    <form action={action} className="space-y-3">
-      <label className="block text-sm font-medium">
-        {t.account.password}
+    <form action={action}>
+      <label className="f">
+        <span>{t.account.password}</span>
         <input
+          className="in"
           name="password"
           type="password"
           autoComplete="new-password"
           required
           minLength={10}
-          className={inputClass}
         />
       </label>
-      <label className="block text-sm font-medium">
-        {t.account.confirm}
+      <label className="f">
+        <span>{t.account.confirm}</span>
         <input
+          className="in"
           name="confirm"
           type="password"
           autoComplete="new-password"
           required
           minLength={10}
-          className={inputClass}
         />
       </label>
-      {state.error && <p className="text-sm text-bad">{t.account.errors[state.error]}</p>}
-      <Button type="submit" disabled={pending}>
+      {state.error && (
+        <p style={{ color: "var(--bad)", fontSize: 13, margin: "0 0 12px" }}>
+          {t.account.errors[state.error]}
+        </p>
+      )}
+      <button type="submit" className="btn p" disabled={pending}>
         {t.common.save}
-      </Button>
+      </button>
     </form>
   );
 }

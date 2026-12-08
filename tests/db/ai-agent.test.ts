@@ -92,6 +92,9 @@ function fakeAi(
       usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
       stopReason: "end_turn",
     })),
+    structureReport: vi.fn(async () => {
+      throw new Error("fake AI: structureReport is not used in these tests");
+    }),
   };
   return { client, requests };
 }

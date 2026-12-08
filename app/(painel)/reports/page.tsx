@@ -1,49 +1,33 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { cardClass } from "@/components/panel/styles";
-import { Badge, Empty, PageHeader, PageSkeleton, Section, type Tone } from "@/components/panel/ui";
+import { LinkSeg } from "@/components/plenum/link-seg";
+import { ViewLoading } from "@/components/plenum/splash";
+import { Av, money, PageHead } from "@/components/plenum/ui";
+import { createSupabaseAdminClient } from "@/lib/db/admin";
 import { getDictionary } from "@/lib/i18n/server";
-import { formatMoney, label } from "@/lib/panel/format";
+import { formatDateTime, label } from "@/lib/panel/format";
 import { getPanelContext } from "@/lib/panel/session";
-import { cn } from "@/lib/utils";
+import { OUTCOMES, type Outcome } from "@/lib/recovery/rules";
+import { CloseButton, DrawerFrame } from "../leads/drawer-parts";
+import {
+  AddPhotosBox,
+  CompleteVisitButton,
+  NewReportButton,
+  type ReportTarget,
+} from "./report-form";
 
-export const metadata = { title: "Campaigns — Plenum" };
+export const metadata = { title: "Visit Reports — Plenum" };
 
-const PERIODS = ["30", "90", "all"] as const;
-const QUALIFIED_PLUS = new Set([
-  "qualified",
-  "appointment_requested",
-  "appointment_confirmed",
-  "won",
-]);
-const CONFIRMED_PLUS = new Set(["appointment_confirmed", "won"]);
-const UPLOAD_TONE: Record<string, Tone> = {
-  sent: "good",
-  failed: "bad",
-  pending: "brand",
-  skipped: "neutral",
-};
+const OUTCOME_PILL: Record<string, string> = { won: "good", lost: "bad" };
 
-/** Start of the period (ISO), or null for all time. */
-function periodStart(period: string): string | null {
-  if (period === "all") return null;
-  return new Date(Date.now() - Number(period) * 86_400_000).toISOString();
+/** Request time (render functions may not read the clock directly). */
+function nowMs(): number {
+  return Date.now();
 }
-
-type Row = {
-  key: string;
-  name: string;
-  campaign: string | null;
-  leads: number;
-  qualified: number;
-  confirmed: number;
-  won: number;
-  revenueCents: number;
-};
 
 export default function ReportsPage({ searchParams }: PageProps<"/reports">) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<ViewLoading />}>
       <Reports searchParams={searchParams} />
     </Suspense>
   );
@@ -52,195 +36,343 @@ export default function ReportsPage({ searchParams }: PageProps<"/reports">) {
 async function Reports({ searchParams }: { searchParams: PageProps<"/reports">["searchParams"] }) {
   const ctx = await getPanelContext();
   const { locale, t } = await getDictionary();
-  const raw = (await searchParams).period;
-  const period = (PERIODS as readonly string[]).includes(String(raw)) ? String(raw) : "30";
-  const since = periodStart(period);
+  const rp = t.pl3.rp;
+  const params = await searchParams;
+  const outcome = OUTCOMES.find((o) => o === params.o) ?? "all";
+  const openId = typeof params.report === "string" ? params.report : null;
+  const tech = ctx.role === "tech";
+  const tz = ctx.tenant.timezone;
 
-  let leadQuery = ctx.db
-    .from("leads")
-    .select("id, stage, deal_value_cents, source_id")
+  let reportsQ = ctx.db
+    .from("visit_reports")
+    .select(
+      "id, lead_id, appointment_id, author_user_id, recommended, quote_cents, outcome, objections, created_at, leads (first_name, last_name)",
+    )
     .eq("tenant_id", ctx.tenantId)
     .order("created_at", { ascending: false })
-    .limit(5000);
-  if (since) leadQuery = leadQuery.gte("created_at", since);
+    .limit(200);
+  if (tech) reportsQ = reportsQ.eq("author_user_id", ctx.userId);
+  if (outcome !== "all") reportsQ = reportsQ.eq("outcome", outcome);
 
-  const [leads, sources, attributions, uploads] = await Promise.all([
-    leadQuery,
-    ctx.db.from("lead_sources").select("id, name").eq("tenant_id", ctx.tenantId),
+  let visitsQ = ctx.db
+    .from("appointment_requests")
+    .select(
+      "id, lead_id, status, confirmed_start, technician_user_id, leads (first_name, last_name, service_type, deal_value_cents)",
+    )
+    .eq("tenant_id", ctx.tenantId)
+    .in("status", ["confirmed", "completed"])
+    .not("confirmed_start", "is", null)
+    .order("confirmed_start", { ascending: false })
+    .limit(200);
+  if (tech) visitsQ = visitsQ.eq("technician_user_id", ctx.userId);
+
+  const [reportsR, visitsR, reportedR, membersR] = await Promise.all([
+    reportsQ,
+    visitsQ,
     ctx.db
-      .from("lead_attributions")
-      .select("lead_id, utm_campaign, utm_source, created_at")
+      .from("visit_reports")
+      .select("appointment_id")
       .eq("tenant_id", ctx.tenantId)
-      .order("created_at")
-      .limit(10000),
-    ctx.db
-      .from("ad_conversion_uploads")
-      .select("conversion, status")
-      .eq("tenant_id", ctx.tenantId)
-      .limit(10000),
+      .not("appointment_id", "is", null)
+      .limit(5000),
+    ctx.db.from("memberships").select("user_id, display_name").eq("tenant_id", ctx.tenantId),
   ]);
-  for (const r of [leads, sources, attributions, uploads]) if (r.error) throw r.error;
+  for (const r of [reportsR, visitsR, reportedR, membersR]) if (r.error) throw r.error;
 
-  // Each lead counts once, under its latest ad attribution (last click), else its source.
-  const latest = new Map<string, { utm_campaign: string | null; utm_source: string | null }>();
-  for (const a of attributions.data ?? []) latest.set(a.lead_id, a);
-  const sourceName = new Map((sources.data ?? []).map((s) => [s.id, s.name]));
+  const names = new Map((membersR.data ?? []).map((m) => [m.user_id, m.display_name]));
+  const reported = new Set((reportedR.data ?? []).map((r) => r.appointment_id));
+  const leadName = (l: { first_name: string | null; last_name: string | null } | null) =>
+    [l?.first_name, l?.last_name].filter(Boolean).join(" ") || "—";
 
-  const rows = new Map<string, Row>();
-  for (const lead of leads.data ?? []) {
-    const attribution = latest.get(lead.id);
-    const campaign = attribution?.utm_campaign ?? null;
-    const key = attribution ? `campaign:${campaign ?? ""}` : `source:${lead.source_id ?? ""}`;
-    const name = attribution
-      ? (campaign ??
-        `${t.reports.noCampaign}${attribution.utm_source ? ` · ${attribution.utm_source}` : ""}`)
-      : (sourceName.get(lead.source_id ?? "") ?? "—");
-    const row = rows.get(key) ?? {
-      key,
-      name,
-      campaign,
-      leads: 0,
-      qualified: 0,
-      confirmed: 0,
-      won: 0,
-      revenueCents: 0,
-    };
-    row.leads += 1;
-    if (QUALIFIED_PLUS.has(lead.stage)) row.qualified += 1;
-    if (CONFIRMED_PLUS.has(lead.stage)) row.confirmed += 1;
-    if (lead.stage === "won") {
-      row.won += 1;
-      row.revenueCents += lead.deal_value_cents ?? 0;
-    }
-    rows.set(key, row);
-  }
-  const sorted = [...rows.values()].sort((a, b) => b.leads - a.leads);
-  const total = sorted.reduce(
-    (sum, r) => ({
-      leads: sum.leads + r.leads,
-      qualified: sum.qualified + r.qualified,
-      confirmed: sum.confirmed + r.confirmed,
-      won: sum.won + r.won,
-      revenueCents: sum.revenueCents + r.revenueCents,
-    }),
-    { leads: 0, qualified: 0, confirmed: 0, won: 0, revenueCents: 0 },
+  const now = nowMs();
+  const unreported = (visitsR.data ?? []).filter((v) => !reported.has(v.id));
+  const targets: ReportTarget[] = unreported.slice(0, 40).map((v) => ({
+    leadId: v.lead_id,
+    appointmentId: v.id,
+    label: `${leadName(v.leads)} · ${formatDateTime(v.confirmed_start!, tz, locale)}`,
+    recommended:
+      v.leads?.service_type && v.leads.service_type !== "unknown"
+        ? label(t.service, v.leads.service_type)
+        : "",
+    quoteDollars: v.leads?.deal_value_cents ? v.leads.deal_value_cents / 100 : null,
+  }));
+  const pending = unreported.filter(
+    (v) => v.status === "confirmed" && Date.parse(v.confirmed_start!) < now,
   );
+  const canQuote = ctx.role === "owner";
 
-  const uploadCounts = new Map<string, number>();
-  for (const u of uploads.data ?? []) {
-    const k = `${u.conversion}:${u.status}`;
-    uploadCounts.set(k, (uploadCounts.get(k) ?? 0) + 1);
-  }
-
-  const pct = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)}%)` : "");
+  const filterHref = (o: string) => (o === "all" ? "/reports" : `/reports?o=${o}`);
+  const reports = reportsR.data ?? [];
 
   return (
     <>
-      <PageHeader title={t.reports.title}>
-        <div className="flex gap-2">
-          {PERIODS.map((p) => (
-            <Link
-              key={p}
-              href={`/reports?period=${p}`}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium transition",
-                period === p
-                  ? "border-brand bg-brand text-white"
-                  : "border-border bg-card text-muted-foreground hover:border-brand hover:text-brand",
-              )}
-            >
-              {p === "all" ? t.reports.allTime : t.reports.days.replace("{n}", p)}
-            </Link>
-          ))}
-        </div>
-      </PageHeader>
-      <p className="-mt-4 mb-5 text-sm text-muted-foreground">{t.reports.subtitle}</p>
+      <PageHead eyebrow={`${t.pl.nav.sales} · ${ctx.tenant.name}`} title={rp.title} sub={rp.sub}>
+        <NewReportButton targets={targets} canQuote={canQuote} />
+      </PageHead>
 
-      <div className={cn(cardClass, "mb-5 overflow-x-auto")}>
-        {sorted.length === 0 ? (
-          <Empty>{t.reports.empty}</Empty>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b border-border bg-surface-2 text-left text-xs text-muted-foreground uppercase">
-              <tr>
-                <th className="px-4 py-3 font-semibold">{t.reports.channel}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t.reports.leads}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t.reports.qualified}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t.reports.confirmed}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t.reports.won}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t.reports.revenue}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sorted.map((r) => (
-                <tr key={r.key} className="hover:bg-surface-2">
-                  <td className="px-4 py-3 font-medium">
-                    {r.campaign ? (
-                      <Link
-                        href={`/leads?campaign=${encodeURIComponent(r.campaign)}`}
-                        className="hover:text-brand"
-                      >
-                        {r.name}
-                      </Link>
-                    ) : (
-                      r.name
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{r.leads}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {r.qualified}
-                    <span className="text-muted-foreground">{pct(r.qualified, r.leads)}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {r.confirmed}
-                    <span className="text-muted-foreground">{pct(r.confirmed, r.leads)}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {r.won}
-                    <span className="text-muted-foreground">{pct(r.won, r.leads)}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {formatMoney(r.revenueCents, locale)}
-                  </td>
+      <div className="tb">
+        <LinkSeg
+          chips
+          value={outcome}
+          options={[
+            { value: "all", label: rp.all },
+            ...OUTCOMES.map((o) => ({ value: o, label: rp.outcomes[o] })),
+          ]}
+          hrefs={Object.fromEntries(["all", ...OUTCOMES].map((o) => [o, filterHref(o)]))}
+        />
+      </div>
+
+      {pending.length > 0 && (
+        <div className="card" style={{ marginBottom: 16, borderColor: "#efd9a3" }}>
+          <div className="card-h">
+            <h3>
+              {rp.pending}
+              <span className="pill warn" style={{ marginLeft: 8 }}>
+                {pending.length}
+              </span>
+            </h3>
+          </div>
+          {pending.slice(0, 5).map((v) => {
+            const target = targets.find((x) => x.appointmentId === v.id);
+            return (
+              <div className="li" key={v.id}>
+                <div className="grow">
+                  <b>{leadName(v.leads)}</b>
+                  <div className="sm">
+                    {formatDateTime(v.confirmed_start!, tz, locale)}
+                    {v.technician_user_id ? ` · ${names.get(v.technician_user_id) ?? ""}` : ""}
+                  </div>
+                </div>
+                {target && <CompleteVisitButton target={target} canQuote={canQuote} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="card">
+        {reports.length ? (
+          <div className="tw">
+            <table>
+              <thead>
+                <tr>
+                  <th>{rp.date}</th>
+                  <th>{rp.lead}</th>
+                  <th>{rp.recommended}</th>
+                  <th className="n">{rp.quote}</th>
+                  <th>{rp.outcome}</th>
+                  <th>{rp.objections}</th>
+                  <th>{rp.by}</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t border-border bg-surface-2 font-semibold">
-              <tr>
-                <td className="px-4 py-3">Total</td>
-                <td className="px-4 py-3 text-right tabular-nums">{total.leads}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{total.qualified}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{total.confirmed}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{total.won}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {formatMoney(total.revenueCents, locale)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {reports.map((r) => {
+                  const href = `${filterHref(outcome)}${outcome === "all" ? "?" : "&"}report=${r.id}`;
+                  const by = r.author_user_id ? (names.get(r.author_user_id) ?? "") : "";
+                  return (
+                    <tr key={r.id} className="clk">
+                      <td className="sm">
+                        <Link href={href} scroll={false}>
+                          {formatDateTime(r.created_at, tz, locale)}
+                        </Link>
+                      </td>
+                      <td>
+                        <Link href={href} scroll={false}>
+                          <b>{leadName(r.leads)}</b>
+                        </Link>
+                      </td>
+                      <td>{r.recommended || "—"}</td>
+                      <td className="n">{r.quote_cents ? money(r.quote_cents) : "—"}</td>
+                      <td>
+                        <span className={`pill ${OUTCOME_PILL[r.outcome] ?? "info"}`}>
+                          {rp.outcomes[r.outcome as Outcome] ?? r.outcome}
+                        </span>
+                      </td>
+                      <td>
+                        {r.objections.length
+                          ? r.objections.map((o) => (
+                              <span key={o} className="pill warn" style={{ marginRight: 4 }}>
+                                {rp.obj[o as keyof typeof rp.obj] ?? o}
+                              </span>
+                            ))
+                          : "—"}
+                      </td>
+                      <td>
+                        {by && (
+                          <span className="who" title={by}>
+                            <Av name={by} id={r.author_user_id ?? undefined} />
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="empty">
+            <h4>{rp.empty}</h4>
+            <div>{rp.emptySub}</div>
+          </div>
         )}
       </div>
 
-      <Section title={t.reports.uploads}>
-        <p className="mb-3 text-sm text-muted-foreground">{t.reports.uploadsHint}</p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(["qualified", "appointment_confirmed", "won"] as const).map((conversion) => (
-            <div key={conversion} className="rounded-lg border border-border p-3">
-              <p className="mb-2 text-sm font-medium">{label(t.conversion, conversion)}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {(["sent", "pending", "failed", "skipped"] as const).map((status) => {
-                  const n = uploadCounts.get(`${conversion}:${status}`) ?? 0;
-                  return n > 0 ? (
-                    <Badge key={status} tone={UPLOAD_TONE[status]}>
-                      {label(t.uploadStatus, status)}: {n}
-                    </Badge>
-                  ) : null;
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Section>
+      {openId && (
+        <Suspense fallback={null}>
+          <ReportDrawer id={openId} closeHref={filterHref(outcome)} />
+        </Suspense>
+      )}
     </>
+  );
+}
+
+async function ReportDrawer({ id, closeHref }: { id: string; closeHref: string }) {
+  const ctx = await getPanelContext();
+  const { locale, t } = await getDictionary();
+  const rp = t.pl3.rp;
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+
+  let q = ctx.db
+    .from("visit_reports")
+    .select("*, leads (first_name, last_name)")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("id", id);
+  if (ctx.role === "tech") q = q.eq("author_user_id", ctx.userId);
+  const { data: r } = await q.maybeSingle();
+  if (!r) return null;
+
+  const [photosR, authorR] = await Promise.all([
+    ctx.db
+      .from("report_photos")
+      .select("id, storage_path, category")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("report_id", r.id)
+      .order("created_at"),
+    r.author_user_id
+      ? ctx.db
+          .from("memberships")
+          .select("display_name")
+          .eq("tenant_id", ctx.tenantId)
+          .eq("user_id", r.author_user_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const photos = photosR.data ?? [];
+  // Private bucket: short-lived signed URLs, only for this tenant's rows.
+  const signed = photos.length
+    ? await createSupabaseAdminClient()
+        .storage.from("visit-photos")
+        .createSignedUrls(
+          photos.map((p) => p.storage_path),
+          600,
+        )
+    : { data: [] };
+  const urls = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl ?? undefined]));
+
+  const name = [r.leads?.first_name, r.leads?.last_name].filter(Boolean).join(" ") || "—";
+  const row = (k: string, v: string) =>
+    v ? (
+      <div>
+        <h4>{k}</h4>
+        <div style={{ whiteSpace: "pre-wrap" }}>{v}</div>
+      </div>
+    ) : null;
+
+  return (
+    <DrawerFrame closeHref={closeHref} label={rp.report}>
+      <div className="hd">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+          <div>
+            <h3>{rp.report}</h3>
+            <div className="sm" style={{ marginTop: 3 }}>
+              {name} · {formatDateTime(r.created_at, ctx.tenant.timezone, locale)}
+              {authorR.data?.display_name ? ` · ${authorR.data.display_name}` : ""}
+            </div>
+          </div>
+          <CloseButton closeHref={closeHref} />
+        </div>
+        <div className="chips" style={{ marginTop: 10 }}>
+          <span className={`pill ${OUTCOME_PILL[r.outcome] ?? "info"}`}>
+            {rp.outcomes[r.outcome as Outcome] ?? r.outcome}
+          </span>
+          {r.quote_cents ? <span className="pill">{money(r.quote_cents)}</span> : null}
+        </div>
+      </div>
+      <div className="bd">
+        {row(rp.diagnosis, r.diagnosis)}
+        {row(rp.work, r.work)}
+        {row(rp.recommended, r.recommended)}
+        {row(rp.custNotes, r.customer_notes)}
+        {r.objections.length > 0 && (
+          <div>
+            <h4>{rp.objections}</h4>
+            <div className="chips">
+              {r.objections.map((o) => (
+                <span key={o} className="pill warn">
+                  {rp.obj[o as keyof typeof rp.obj] ?? o}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {r.lost_reason && (
+          <div>
+            <h4>{rp.notClosed}</h4>
+            <span className="pill bad">
+              {rp.loss[r.lost_reason as keyof typeof rp.loss] ?? r.lost_reason}
+            </span>
+          </div>
+        )}
+        {(r.next_step || r.next_date) && (
+          <div>
+            <h4>{rp.nextStep}</h4>
+            {r.next_step ? rp.ns[r.next_step as keyof typeof rp.ns] : ""}
+            {r.next_date ? ` · ${r.next_date}` : ""}
+          </div>
+        )}
+        <div>
+          <h4>
+            {rp.photos} <span className="c">{photos.length}</span>
+          </h4>
+          {photos.length > 0 ? (
+            <div className="att" style={{ marginBottom: 10 }}>
+              {photos.map((p) => {
+                const url = urls.get(p.storage_path);
+                return (
+                  <a
+                    className="a ph"
+                    key={p.id}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL */}
+                    {url && <img alt="" src={url} />}
+                    <span>
+                      <b>{rp.ph[p.category as keyof typeof rp.ph] ?? p.category}</b>
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="sm" style={{ marginBottom: 8 }}>
+              {rp.noPhotos}
+            </div>
+          )}
+          {(ctx.role !== "tech" || r.author_user_id === ctx.userId) && (
+            <AddPhotosBox reportId={r.id} />
+          )}
+        </div>
+        {ctx.role !== "tech" && (
+          <div>
+            <Link className="btn sm" href={`/leads?lead=${r.lead_id}`}>
+              {rp.openLead}: {name}
+            </Link>
+          </div>
+        )}
+      </div>
+    </DrawerFrame>
   );
 }

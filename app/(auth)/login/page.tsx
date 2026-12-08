@@ -1,31 +1,53 @@
+import "../../plenum.css";
 import { Suspense } from "react";
+import { BrandMark } from "@/components/plenum/icon";
 import { getDictionary } from "@/lib/i18n/server";
-import { LoginForm } from "./login-form";
+import { LangToggle, LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in — Plenum" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="flex flex-1 items-center justify-center bg-gradient-to-br from-side-1 to-side-2 p-6">
-      <Suspense fallback={null}>
-        <LoginCard searchParams={searchParams} />
+    <div className="pl">
+      <Suspense fallback={<div className="login" />}>
+        <Login searchParams={searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 
-async function LoginCard({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const { t } = await getDictionary();
+async function Login({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const { locale, t } = await getDictionary();
   const { error } = await searchParams;
   return (
-    <div className="w-full max-w-sm rounded-2xl bg-card p-8 shadow-xl">
-      <p className="font-heading text-2xl font-bold tracking-tight text-brand">Plenum</p>
-      <h1 className="mt-6 font-heading text-xl font-semibold">{t.login.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t.login.subtitle}</p>
-      {error === "no_access" && (
-        <p className="mt-4 rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{t.login.noAccess}</p>
-      )}
-      <LoginForm t={t.login} />
+    <div className="login">
+      <div className="l-art">
+        <i />
+        <div className="brand">
+          <div className="logo">
+            <BrandMark />
+          </div>
+          <div>
+            <b>Plenum</b>
+            <small>{t.pl.tagline}</small>
+          </div>
+        </div>
+        <div>
+          <h1>{t.pl.login.headline}</h1>
+          <p>{t.pl.login.pitch}</p>
+        </div>
+        <div className="by">{t.pl.login.by}</div>
+      </div>
+      <div className="l-form">
+        <LangToggle locale={locale} />
+        <div className="l-box">
+          <h2>{t.pl.login.title}</h2>
+          <div className="sub">{t.pl.login.sub}</div>
+          {error === "no_access" && <div className="callout bad">{t.login.noAccess}</div>}
+          <LoginForm t={t.login} />
+          <div className="l-note">{t.pl.login.note}</div>
+        </div>
+      </div>
     </div>
   );
 }

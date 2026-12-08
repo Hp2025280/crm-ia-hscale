@@ -12,6 +12,7 @@ const TABLES = [
   "staff_alerts",
   "handoffs",
   "appointment_requests",
+  "tasks",
 ] as const;
 
 /**

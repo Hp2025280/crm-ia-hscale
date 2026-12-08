@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SERVICE_TYPES } from "@/lib/leads/services";
 import type { Db } from "@/lib/db/admin";
 import { businessHoursSchema, timeWindowSchema } from "@/lib/sms/time-windows";
+import { automationsSchema, cadenceSchema } from "@/lib/tenant/editable";
 
 /** Validated view of tenant_settings (jsonb columns are checked here, not trusted). */
 const serviceSchema = z.object({
@@ -24,6 +25,8 @@ const tenantSettingsSchema = z.object({
   templates: z.record(z.string(), z.string()),
   consent_texts: z.record(z.string(), z.string()),
   approved_offer_text: z.string(),
+  cadence: cadenceSchema,
+  automations: automationsSchema,
 });
 
 export type TenantSettings = z.infer<typeof tenantSettingsSchema>;
@@ -46,7 +49,7 @@ export async function loadTenantContext(db: Db, tenantId: string): Promise<Tenan
   const { data, error } = await db
     .from("tenants")
     .select(
-      "id, name, timezone, status, ai_enabled, tenant_settings (business_hours, services, service_zips, faq, tone, quiet_hours, templates, consent_texts, approved_offer_text)",
+      "id, name, timezone, status, ai_enabled, tenant_settings (business_hours, services, service_zips, faq, tone, quiet_hours, templates, consent_texts, approved_offer_text, cadence, automations)",
     )
     .eq("id", tenantId)
     .single();

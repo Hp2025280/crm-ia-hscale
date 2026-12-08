@@ -270,6 +270,40 @@ export async function createTenantFixture(admin: Db, name: string) {
       .select()
       .single(),
   );
+  must(
+    await admin
+      .from("tasks")
+      .insert({ ...leadRef, title: "Follow up", due_at: new Date().toISOString() })
+      .select()
+      .single(),
+  );
+  const report = must(
+    await admin
+      .from("visit_reports")
+      .insert({ ...leadRef, appointment_id: appointment.id, outcome: "visited" })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("report_photos")
+      .insert({
+        tenant_id: tenantId,
+        report_id: report.id,
+        storage_path: `${tenantId}/${report.id}/${randomUUID()}.jpg`,
+        content_type: "image/jpeg",
+        size_bytes: 1000,
+      })
+      .select()
+      .single(),
+  );
+  must(
+    await admin
+      .from("lead_quotes")
+      .insert({ ...leadRef, options: [] })
+      .select()
+      .single(),
+  );
   const landingHost = `${uniqueSlug("lp")}.test`;
   must(
     await admin
@@ -344,4 +378,8 @@ export const TENANT_TABLES = [
   "landing_pages",
   "lead_attributions",
   "ad_conversion_uploads",
+  "tasks",
+  "visit_reports",
+  "report_photos",
+  "lead_quotes",
 ] as const;

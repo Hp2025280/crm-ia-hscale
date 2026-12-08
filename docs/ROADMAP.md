@@ -130,10 +130,27 @@ Google da High Flow e o DNS (SETUP §6b).
 - [x] Conversões Qualificado / Visita confirmada / Ganho (com valor) enviadas ao Google sem duplicar
 - [x] Origem na ficha, filtro por campanha e relatório por campanha
 
+## Reconstrução visual Plenum (V1–V4)
+
+Aprovada em 2026-12-07: todas as telas com o visual exato do Plenum, mantendo IA, SMS, travas e banco.
+Decisões: etapas do Plenum + "Visita Pedida" e "Dormente" ("Visita Agendada" = `appointment_confirmed`);
+5 papéis (dono, gestor, vendedor, técnico, atendimento); autoagendamento vira pedido; relatório de
+visita com texto + fotos (áudio depois). Envio de SMS pelo navegador do Plenum **não** foi copiado.
+
+- [x] **V1 (2026-12-07):** base visual, login, Meu Dia (com tarefas), Leads (kanban + ficha lateral),
+      Mensagens, Agenda (semana, técnico como usuário), Equipe (5 papéis)
+- [x] **V2 (2026-12-07):** Dashboard (KPIs, gráficos, funil, por funcionário/origem), Configurações
+      (empresa, fuso, horário, serviços, ZIPs, modelos de SMS), Automações (liga/desliga + prazos;
+      novo lead e 1ª cadência já respeitam), Playbook (conteúdo estático EN/PT), Campanhas no visual novo
+- [x] **V3 (2026-12-07):** Relatórios de Visita (texto + fotos + ditado, IA estrutura), Recuperação de
+      Vendas (prioridade, cadência, reativação), orçamento de 4 opções e simulador de financiamento
+- [x] **V4 (2026-12-07):** páginas públicas "Agendar" (`/book`) e "Me ligue" (`/callback`) nos
+      domínios das landing pages (criam pedido; humano confirma) + links em Configurações
+
 ## Fase 4b — Painel complementar (peso ~3%)
 
 - [ ] Falhas de integração, mensagens não entregues e não roteadas (tela)
-- [ ] Dashboard (tempo de resposta, contato, agendamento)
+- [x] Dashboard (tempo de resposta, contato, agendamento) — feito no V2 do Plenum
 - [x] Valor do negócio e ganho/perdido com receita (feito na 4c)
 - [ ] Import CSV do Housecall Pro
 - [ ] Playbook (conteúdo estático)

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PageHeader, Section } from "@/components/panel/ui";
+import { PageHead } from "@/components/plenum/ui";
 import { getDictionary } from "@/lib/i18n/server";
 import { PasswordForm } from "./password-form";
 
@@ -16,11 +16,11 @@ export default function PasswordPage() {
 async function Password() {
   const { t } = await getDictionary();
   return (
-    <div className="max-w-md">
-      <PageHeader title={t.account.title} />
-      <Section title={t.account.subtitle}>
+    <div style={{ maxWidth: 440 }}>
+      <PageHead eyebrow="Plenum" title={t.account.title} sub={t.account.subtitle} />
+      <section className="card">
         <PasswordForm />
-      </Section>
+      </section>
     </div>
   );
 }
