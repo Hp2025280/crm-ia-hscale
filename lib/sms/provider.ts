@@ -80,7 +80,10 @@ async function sendWithSimulator(input: ProviderSendInput): Promise<ProviderSend
 }
 
 export async function providerSend(input: ProviderSendInput): Promise<ProviderSendResult> {
-  return isSimulator() ? sendWithSimulator(input) : sendWithTwilio(input);
+  const provider = serverEnv().SMS_PROVIDER;
+  // SMS_PROVIDER=off (production before A2P approval): nothing is sent and nothing pretends to be.
+  if (provider === "off") throw new ProviderError("SMS is turned off (SMS_PROVIDER=off)", "sms_off");
+  return provider === "simulator" ? sendWithSimulator(input) : sendWithTwilio(input);
 }
 
 /** Validates the X-Twilio-Signature header of a webhook request. */

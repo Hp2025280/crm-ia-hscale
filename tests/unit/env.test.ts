@@ -54,9 +54,14 @@ describe("SMS provider rules", () => {
       /TWILIO_ACCOUNT_SID/,
     );
   });
+  it("allows SMS turned off in production", () => {
+    expect(
+      parseServerEnv({ ...valid, NODE_ENV: "production", SMS_PROVIDER: "off" }).SMS_PROVIDER,
+    ).toBe("off");
+  });
   it("refuses the simulator in production", () => {
     expect(() => parseServerEnv({ ...valid, NODE_ENV: "production" })).toThrow(
-      /must be twilio in production/,
+      /must be twilio or off in production/,
     );
   });
 });

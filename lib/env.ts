@@ -39,7 +39,7 @@ export const serverEnvSchema = publicEnvSchema.extend({
   ANTHROPIC_MODEL_CLASSIFIER: z.string().default("claude-haiku-5-5"),
 
   // SMS (Phase 2). "simulator" never calls Twilio (local development only).
-  SMS_PROVIDER: z.enum(["twilio", "simulator"]).default("simulator"),
+  SMS_PROVIDER: z.enum(["twilio", "simulator", "off"]).default("simulator"),
   TWILIO_ACCOUNT_SID: optionalString,
   TWILIO_AUTH_TOKEN: optionalString,
   // Public base URL Twilio calls (signature validation and status callbacks). Defaults to
@@ -77,8 +77,8 @@ function crossCheck(env: ServerEnv): string[] {
   if (env.SMS_PROVIDER === "twilio" && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN)) {
     problems.push("  - SMS_PROVIDER=twilio requires TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN");
   }
-  if (env.NODE_ENV === "production" && env.SMS_PROVIDER !== "twilio") {
-    problems.push("  - SMS_PROVIDER must be twilio in production");
+  if (env.NODE_ENV === "production" && env.SMS_PROVIDER === "simulator") {
+    problems.push("  - SMS_PROVIDER must be twilio or off in production (never simulator)");
   }
   return problems;
 }
