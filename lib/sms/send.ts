@@ -10,11 +10,12 @@ import { loadTenantContext } from "@/lib/tenant/settings";
  * THE ONLY WAY TO SEND AN SMS TO A LEAD.
  *
  * Right before sending it re-checks, in order: tenant active, opt-out, AI switch, human
- * control, quiet hours, frequency limit and duplicates. A refused send is still recorded
+ * control, SMS consent, quiet hours, frequency limit and duplicates. A refused send is still recorded
  * (status "blocked" + reason) so the panel can show why nothing went out.
  *
  * Purposes
- *   automated     — cadence and welcome texts. Subject to every rule, including quiet hours.
+ *   automated     — cadence and welcome texts. Subject to every rule, including quiet hours,
+ *                   and only for leads with recorded SMS consent or who texted us first.
  *   ai_reply      — the AI answering a lead who just wrote. Blocked when the AI is off or a
  *                   human has the conversation.
  *   human         — a staff member typing in the panel.
@@ -29,6 +30,7 @@ export type BlockReason =
   | "opted_out"
   | "ai_disabled"
   | "human_control"
+  | "no_consent"
   | "quiet_hours"
   | "rate_limit"
   | "no_sender_number";
@@ -208,6 +210,7 @@ async function findBlockReason(
   }
 
   if (input.purpose === "automated") {
+    if (!(await mayTextAutomatically(db, input.tenantId, input.leadId))) return "no_consent";
     if (!isWithinQuietHoursWindow(ctx.now, ctx.leadTimezone, ctx.quietHours)) return "quiet_hours";
 
     const since = new Date(ctx.now.getTime() - 24 * 60 * 60_000).toISOString();
@@ -226,6 +229,29 @@ async function findBlockReason(
 
   if (!ctx.hasSender) return "no_sender_number";
   return null;
+}
+
+/**
+ * Automated texts need prior consent: a consent record (form checkbox) or the lead texting
+ * us first. A lead from a site form without the checkbox gets calls only until then.
+ */
+async function mayTextAutomatically(db: Db, tenantId: string, leadId: string): Promise<boolean> {
+  const consent = await db
+    .from("consents")
+    .select("id", { count: "exact", head: true })
+    .eq("tenant_id", tenantId)
+    .eq("lead_id", leadId);
+  if (consent.error) throw consent.error;
+  if ((consent.count ?? 0) > 0) return true;
+
+  const inbound = await db
+    .from("messages")
+    .select("id", { count: "exact", head: true })
+    .eq("tenant_id", tenantId)
+    .eq("lead_id", leadId)
+    .eq("direction", "inbound");
+  if (inbound.error) throw inbound.error;
+  return (inbound.count ?? 0) > 0;
 }
 
 async function touchAfterSend(

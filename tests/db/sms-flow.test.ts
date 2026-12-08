@@ -22,7 +22,7 @@ vi.mock("@/inngest/client", () => ({
 
 const { handleInboundSms } = await import("@/lib/sms/inbound");
 const { sendSms, AUTOMATED_DAILY_LIMIT } = await import("@/lib/sms/send");
-const { handleLeadForm } = await import("@/lib/leads/form");
+const { handleLeadForm, handleSiteLead, hashFormKey } = await import("@/lib/leads/form");
 const { handleStatusCallback } = await import("@/lib/sms/status");
 
 type Fixture = Awaited<ReturnType<typeof createTenantFixture>>;
@@ -46,11 +46,28 @@ beforeEach(() => {
   sent.length = 0;
 });
 
-async function newLead(): Promise<{ leadId: string; phone: string }> {
+/** A lead who agreed to texts on a form (pass consent: false for one who did not). */
+async function newLead({ consent = true } = {}): Promise<{ leadId: string; phone: string }> {
   const phone = randomPhone();
   const lead = must(
     await db.from("leads").insert({ tenant_id: t.tenantId, phone }).select("id").single(),
   );
+  if (consent) {
+    must(
+      await db
+        .from("consents")
+        .insert({
+          tenant_id: t.tenantId,
+          lead_id: lead.id,
+          phone,
+          channels: ["sms", "calls"],
+          consent_text: "I agree to receive texts and calls.",
+          consent_text_version: "test-v1",
+          captured_at: new Date().toISOString(),
+        })
+        .select("id"),
+    );
+  }
   return { leadId: lead.id, phone };
 }
 
@@ -263,12 +280,23 @@ describe("send gate", () => {
   it("the AI switch blocks AI replies only", async () => {
     const other = await createTenantFixture(db, "AiOff");
     must(await db.from("tenants").update({ ai_enabled: false }).eq("id", other.tenantId).select());
+    const phone = randomPhone();
     const lead = must(
+      await db.from("leads").insert({ tenant_id: other.tenantId, phone }).select("id").single(),
+    );
+    must(
       await db
-        .from("leads")
-        .insert({ tenant_id: other.tenantId, phone: randomPhone() })
-        .select("id")
-        .single(),
+        .from("consents")
+        .insert({
+          tenant_id: other.tenantId,
+          lead_id: lead.id,
+          phone,
+          channels: ["sms", "calls"],
+          consent_text: "I agree to receive texts and calls.",
+          consent_text_version: "test-v1",
+          captured_at: new Date().toISOString(),
+        })
+        .select("id"),
     );
     const base = { tenantId: other.tenantId, leadId: lead.id, body: "x", now: NOON_NY };
     expect(
@@ -359,6 +387,153 @@ describe("lead form", () => {
     expect(again).toMatchObject({ ok: true, created: false });
     expect(sent).toHaveLength(1); // no second welcome flow
   });
+});
+
+describe("SMS consent gate", () => {
+  const automated = (leadId: string) => ({
+    tenantId: t.tenantId,
+    leadId,
+    purpose: "automated" as const,
+    body: "Welcome",
+    dedupKey: randomUUID(),
+    now: NOON_NY,
+  });
+
+  it("blocks automated texts to a lead without consent, but not the team's own texts", async () => {
+    const { leadId } = await newLead({ consent: false });
+    expect(await sendSms(db, automated(leadId))).toMatchObject({
+      status: "blocked",
+      reason: "no_consent",
+    });
+    expect((await sendSms(db, { ...automated(leadId), purpose: "human" })).status).toBe("sent");
+  });
+
+  it("allows automated texts once the lead has texted us", async () => {
+    const { leadId, phone } = await newLead({ consent: false });
+    await handleInboundSms(db, {
+      MessageSid: sid(),
+      From: phone,
+      To: t.businessNumber,
+      Body: "Hi, is anyone there?",
+    });
+    expect((await sendSms(db, automated(leadId))).status).toBe("sent");
+  });
+});
+
+describe("site lead (server to server)", () => {
+  const secret = `site-secret-${randomUUID()}`;
+  const payload = {
+    first_name: "Ana",
+    last_name: "Souza",
+    phone: "",
+    email: "ana@example.com",
+    zip: "02655",
+    service_type: "repair",
+    message: "Service: Heating or AC repair",
+    page_url: "https://example.com/contact-us/",
+    client_ip: "203.0.113.9",
+    client_user_agent: "visitor-agent",
+    gclid: "test-gclid-123",
+    utm_campaign: "spring",
+  };
+
+  beforeAll(async () => {
+    must(
+      await db
+        .from("lead_sources")
+        .update({ server_key_hash: hashFormKey(secret) })
+        .eq("tenant_id", t.tenantId)
+        .eq("slug", "form")
+        .select("id"),
+    );
+  });
+
+  it("refuses a missing or unknown key", async () => {
+    expect(await handleSiteLead(db, { secret: "", payload })).toMatchObject({ status: 401 });
+    expect(await handleSiteLead(db, { secret: "wrong", payload })).toMatchObject({ status: 401 });
+    // The public form key is not a server key.
+    expect(await handleSiteLead(db, { secret: t.formKey, payload })).toMatchObject({ status: 401 });
+  });
+
+  it("creates the lead without consent, keeps the attribution and starts the flow", async () => {
+    const phone = randomPhone();
+    const result = await handleSiteLead(db, { secret, payload: { ...payload, phone } });
+    expect(result).toMatchObject({ ok: true, created: true });
+    if (!result.ok) throw new Error("expected ok");
+
+    const lead = must(
+      await db
+        .from("leads")
+        .select("first_name, last_name, email, zip, service_type, qualification")
+        .eq("tenant_id", t.tenantId)
+        .eq("id", result.leadId)
+        .single(),
+    );
+    expect(lead).toMatchObject({
+      first_name: "Ana",
+      last_name: "Souza",
+      email: "ana@example.com",
+      zip: "02655",
+      service_type: "repair",
+      qualification: { form_message: "Service: Heating or AC repair" },
+    });
+    const consents = await db
+      .from("consents")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", t.tenantId)
+      .eq("lead_id", result.leadId);
+    expect(consents.count).toBe(0);
+    const attribution = must(
+      await db
+        .from("lead_attributions")
+        .select("gclid, utm_campaign")
+        .eq("tenant_id", t.tenantId)
+        .eq("lead_id", result.leadId)
+        .single(),
+    );
+    expect(attribution).toEqual({ gclid: "test-gclid-123", utm_campaign: "spring" });
+    expect(sent.map((e) => e.name)).toEqual(["lead/created"]);
+
+    expect(await sendSms(db, automated(result.leadId))).toMatchObject({ reason: "no_consent" });
+  });
+
+  it("records consent with the visitor's IP when the site form collected it", async () => {
+    const phone = randomPhone();
+    const result = await handleSiteLead(db, {
+      secret,
+      payload: { ...payload, phone, consent: "on", consent_version: "test-v1" },
+    });
+    if (!result.ok) throw new Error("expected ok");
+    const consent = must(
+      await db
+        .from("consents")
+        .select("consent_text_version, ip, user_agent")
+        .eq("tenant_id", t.tenantId)
+        .eq("lead_id", result.leadId)
+        .single(),
+    );
+    expect(consent).toEqual({
+      consent_text_version: "test-v1",
+      ip: "203.0.113.9",
+      user_agent: "visitor-agent",
+    });
+  });
+
+  it("rejects invalid data without creating anything", async () => {
+    const result = await handleSiteLead(db, { secret, payload: { ...payload, phone: "12" } });
+    expect(result).toMatchObject({ ok: false, status: 400 });
+  });
+
+  function automated(leadId: string) {
+    return {
+      tenantId: t.tenantId,
+      leadId,
+      purpose: "automated" as const,
+      body: "Welcome",
+      dedupKey: randomUUID(),
+      now: NOON_NY,
+    };
+  }
 });
 
 describe("delivery status callbacks", () => {

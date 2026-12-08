@@ -58,6 +58,19 @@ export const leadFormSchema = z.object({
 
 export type LeadFormInput = z.input<typeof leadFormSchema>;
 
+/**
+ * Same fields, sent server to server by the company's own site (e.g. the WordPress plugin).
+ * The site form may have no SMS consent checkbox: then no consent is recorded and automated
+ * texts stay blocked for the lead (lib/sms/send.ts). The visitor's IP and user agent come
+ * from the site, since the request itself comes from the site's server.
+ */
+export const siteLeadSchema = leadFormSchema.extend({
+  consent: z.union([z.boolean(), z.enum(["true", "on", "yes", "false", ""])]).optional(),
+  consent_version: z.string().trim().max(50).optional(),
+  client_ip: z.union([z.ipv4(), z.ipv6()]).optional().or(z.literal("").transform(() => undefined)),
+  client_user_agent: optionalText(500),
+});
+
 export type LeadFormResult =
   | { ok: true; leadId: string; created: boolean }
   | { ok: false; status: 400 | 404; error: string; fields?: string[] };
@@ -67,6 +80,8 @@ export function hashFormKey(key: string): string {
 }
 
 type RequestMeta = { ip: string | null; userAgent: string | null };
+
+type LeadFields = Omit<z.output<typeof leadFormSchema>, "consent" | "consent_version">;
 
 /** POST /api/leads/<key>: the key identifies the tenant and the lead source. */
 export async function handleLeadForm(
@@ -91,6 +106,46 @@ export async function handleLeadForm(
   });
 }
 
+/** POST /api/integrations/site-lead: the secret in the Authorization header identifies the source. */
+export async function handleSiteLead(
+  db: Db,
+  args: { secret: string; payload: unknown },
+): Promise<LeadFormResult | { ok: false; status: 401; error: string }> {
+  if (!args.secret) return { ok: false, status: 401, error: "Missing key" };
+  const source = await db
+    .from("lead_sources")
+    .select("id, tenant_id")
+    .eq("server_key_hash", hashFormKey(args.secret))
+    .eq("kind", "web_form")
+    .eq("is_active", true)
+    .maybeSingle();
+  if (source.error) throw source.error;
+  if (!source.data) return { ok: false, status: 401, error: "Unknown key" };
+
+  const parsed = siteLeadSchema.safeParse(args.payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Invalid form data",
+      fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? "")))],
+    };
+  }
+  const { consent, consent_version, client_ip, client_user_agent, ...fields } = parsed.data;
+  const consented = consent === true || consent === "true" || consent === "on" || consent === "yes";
+  return submitLeadForm(db, {
+    tenantId: source.data.tenant_id,
+    sourceId: source.data.id,
+    payload: args.payload,
+    ip: client_ip ?? null,
+    userAgent: client_user_agent ?? null,
+    parsed: {
+      ...fields,
+      consentVersion: consented && consent_version ? consent_version : null,
+    },
+  });
+}
+
 /**
  * Shared core of every lead form: validates, creates or updates the lead, stores the consent
  * proof and the ad attribution, and starts the new-lead flow. Callers resolve the tenant.
@@ -102,28 +157,37 @@ export async function submitLeadForm(
     sourceId: string;
     payload: unknown;
     defaultServiceType?: ServiceType;
+    /** Already validated by a caller with its own schema (server-to-server intake). */
+    parsed?: LeadFields & { consentVersion: string | null };
   } & RequestMeta,
 ): Promise<LeadFormResult> {
   const { tenantId, sourceId } = args;
 
-  const parsed = leadFormSchema.safeParse(args.payload);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      status: 400,
-      error: "Invalid form data",
-      fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? "")))],
-    };
+  let form: LeadFields & { consentVersion: string | null };
+  if (args.parsed) {
+    form = args.parsed;
+  } else {
+    const parsed = leadFormSchema.safeParse(args.payload);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Invalid form data",
+        fields: [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? "")))],
+      };
+    }
+    // The schema only accepts a checked box, so the version is always recorded here.
+    form = { ...parsed.data, consentVersion: parsed.data.consent_version };
   }
-  const form = parsed.data;
 
   const phone = toE164(form.phone);
   if (!phone) return { ok: false, status: 400, error: "Invalid phone number", fields: ["phone"] };
 
   // The legal text stored as proof is the server's copy for that version, never the client's.
+  // No version = the form had no consent checkbox: the lead is saved without consent.
   const tenant = await loadTenantContext(db, tenantId);
-  const consentText = tenant.settings.consent_texts[form.consent_version];
-  if (!consentText) {
+  const consentText = form.consentVersion ? tenant.settings.consent_texts[form.consentVersion] : null;
+  if (form.consentVersion && !consentText) {
     return {
       ok: false,
       status: 400,
@@ -145,20 +209,22 @@ export async function submitLeadForm(
   });
   await getOrCreateConversation(db, tenantId, lead.id);
 
-  const consent = await db.from("consents").insert({
-    tenant_id: tenantId,
-    lead_id: lead.id,
-    source_id: sourceId,
-    phone,
-    channels: ["sms", "calls"],
-    consent_text: consentText,
-    consent_text_version: form.consent_version,
-    captured_at: new Date().toISOString(),
-    ip: args.ip,
-    user_agent: args.userAgent?.slice(0, 500) ?? null,
-    page_url: form.page_url ?? null,
-  });
-  if (consent.error) throw consent.error;
+  if (consentText && form.consentVersion) {
+    const consent = await db.from("consents").insert({
+      tenant_id: tenantId,
+      lead_id: lead.id,
+      source_id: sourceId,
+      phone,
+      channels: ["sms", "calls"],
+      consent_text: consentText,
+      consent_text_version: form.consentVersion,
+      captured_at: new Date().toISOString(),
+      ip: args.ip,
+      user_agent: args.userAgent?.slice(0, 500) ?? null,
+      page_url: form.page_url ?? null,
+    });
+    if (consent.error) throw consent.error;
+  }
 
   const attribution = parseAttribution(args.payload);
   if (attribution) {
@@ -179,6 +245,7 @@ export async function submitLeadForm(
     data: {
       channel: "web_form",
       has_message: Boolean(form.message),
+      sms_consent: Boolean(consentText),
       utm_campaign: attribution?.utm_campaign ?? null,
       has_click_id: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
     },

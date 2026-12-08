@@ -367,14 +367,14 @@ isOneToOne: true
                   ]
                 },"lead_sources": {
                   Row: {
-                    "created_at": string,"id": string,"is_active": boolean,"kind": string,"name": string,"public_key_hash": string | null,"slug": string,"tenant_id": string,"updated_at": string
+                    "created_at": string,"id": string,"is_active": boolean,"kind": string,"name": string,"public_key_hash": string | null,"server_key_hash": string | null,"slug": string,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"kind": string,"name": string,"public_key_hash"?: string | null,"slug": string,"tenant_id": string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"kind": string,"name": string,"public_key_hash"?: string | null,"server_key_hash"?: string | null,"slug": string,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"kind"?: string,"name"?: string,"public_key_hash"?: string | null,"slug"?: string,"tenant_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"is_active"?: boolean,"kind"?: string,"name"?: string,"public_key_hash"?: string | null,"server_key_hash"?: string | null,"slug"?: string,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

@@ -21,7 +21,8 @@ import { loadTenantContext } from "@/lib/tenant/settings";
  *   3. send the welcome SMS (in-hours or after-hours text), waiting for the quiet-hours
  *      window when needed
  * Owners can switch off the alert SMS, the first-call task and the welcome SMS on the
- * Automations page. The rest of the cadence is Phase 5.
+ * Automations page. Leads without SMS consent (site form with no checkbox) get the alert and
+ * the call task; the welcome SMS is refused by sendSms and recorded as blocked (no_consent). The rest of the cadence is Phase 5.
  */
 export const newLead = inngest.createFunction(
   { id: "new-lead", triggers: [leadCreated], concurrency: { key: "event.data.leadId", limit: 1 } },
@@ -38,6 +39,12 @@ export const newLead = inngest.createFunction(
         .eq("id", leadId)
         .single();
       if (lead.error) throw lead.error;
+      const consents = await db
+        .from("consents")
+        .select("id", { count: "exact", head: true })
+        .eq("tenant_id", tenantId)
+        .eq("lead_id", leadId);
+      if (consents.error) throw consents.error;
       const now = new Date();
       const inBusinessHours = isWithinBusinessHours(now, tenant.settings.business_hours);
       const opening = inBusinessHours
@@ -50,6 +57,8 @@ export const newLead = inngest.createFunction(
         firstName: lead.data.first_name,
         maskedPhone: maskPhone(lead.data.phone),
         serviceType: lead.data.service_type,
+        // Site forms without the SMS checkbox: no automated texts, the team calls.
+        smsConsent: (consents.count ?? 0) > 0,
         alertSms: tenant.settings.automations.new_lead_alert.on,
         firstCall: isStepEnabled(tenant.settings.cadence, "first_call"),
         welcome: isStepEnabled(tenant.settings.cadence, "welcome_sms"),
@@ -64,7 +73,9 @@ export const newLead = inngest.createFunction(
         leadId,
         kind: "new_lead",
         title: `New lead: ${ctx.firstName ?? "unknown name"}${service}`,
-        body: ctx.inBusinessHours ? `Call now. Phone ${ctx.maskedPhone}` : "Arrived after hours",
+        body:
+          (ctx.inBusinessHours ? `Call now. Phone ${ctx.maskedPhone}` : "Arrived after hours") +
+          (ctx.smsConsent ? "" : " · No SMS consent: call, no automatic texts"),
         sms: ctx.inBusinessHours && ctx.alertSms,
       });
     });

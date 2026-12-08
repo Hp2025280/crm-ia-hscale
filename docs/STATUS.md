@@ -1,8 +1,31 @@
 # Status — H SCALE
 
-_Última atualização: 2026-12-07_
+_Última atualização: 2026-12-08_
 
 ## Onde paramos
+
+**Produção no ar + site da High Flow ligado ao CRM** (2026-12-08).
+
+- Produção: Vercel `crm-hp.vercel.app`, Supabase `h-scale-prod`, Inngest sincronizado.
+  `SMS_PROVIDER=off` até o A2P: os SMS ficam registrados como bloqueados (`no_sender_number`).
+- Site highflowhvac.com → CRM **sem mudar nada visual** (pedido do Vitor; a primeira tentativa,
+  com checkbox e script nos formulários, foi desfeita). Plugin WordPress
+  `integrations/wordpress/plenum-crm` (Fluent Forms #3 Contact e #4 popup): depois que o
+  formulário salva a entrada, o servidor do site manda o lead para `/api/integrations/site-lead`
+  com `Authorization: Bearer <chave>`. A chave é criada pelo próprio plugin e nunca sai do site;
+  o CRM guarda só o hash (`lead_sources.server_key_hash`, Settings → Plenum CRM mostra o hash).
+  Um script inline invisível guarda gclid/UTMs num cookie por 90 dias. Falhas: novas tentativas
+  por WP-Cron (5 min, 20 min, 1 h, 4 h).
+- **Sem checkbox não há consentimento de SMS**: o lead entra "só ligação". `sendSms` bloqueia SMS
+  automáticos (`no_consent`) para lead sem consentimento que nunca mandou mensagem; o alerta e a
+  tarefa de primeira ligação saem normalmente. Se o lead mandar SMS, a conversa segue com a IA.
+  Isso vale também para a cadência pós-orçamento desses leads.
+- O lead de teste antigo (telefone 555, "HScale Test") **continua em produção**.
+- Atenção: o Elementor Pro do site está com a licença inválida. Depois de mexer no site, limpe o
+  cache (LiteSpeed → Toolbox → Purge All).
+- O texto de consentimento ainda é `draft-2026-12-04` (falta revisão jurídica).
+
+## Painel alinhado ao playbook (2026-12-07)
 
 **Painel alinhado ao playbook da High Flow v1.0** (2026-12-07, não commitado; V1–V4 já no commit
 `d5d6085`).
