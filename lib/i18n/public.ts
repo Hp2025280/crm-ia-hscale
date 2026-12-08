@@ -1,0 +1,96 @@
+/**
+ * Texts of the public "Book a visit" and "Call me back" pages (Plenum). The customer picks the
+ * language on the page (?lang=), defaulting to the browser's.
+ */
+const en = {
+  bookSub: "Request an in-home visit",
+  callbackSub: "Request a call back",
+  pickDay: "Pick a day",
+  pickPeriod: "Morning or afternoon?",
+  noDays: "No open days right now — use the call-back link or call us.",
+  period: { morning: "Morning", afternoon: "Afternoon" },
+  details: "Your details",
+  name: "Name",
+  phone: "Phone",
+  address: "Service address",
+  zip: "ZIP code",
+  service: "What do you need?",
+  serviceAny: "Not sure yet",
+  when: "Best time to call",
+  whenOpt: {
+    asap: "As soon as possible",
+    morning: "Morning",
+    afternoon: "Afternoon",
+    evening: "Evening",
+  },
+  note: "Notes (optional)",
+  consentLabel: "I agree to receive calls and texts",
+  submitBook: "Request this visit",
+  submitCallback: "Request call back",
+  sending: "Sending…",
+  errFields: "Please check the highlighted fields.",
+  errDay: "That day is no longer available. Please pick another.",
+  errGeneric: "Something went wrong. Please call us instead.",
+  doneBook: "Request received!",
+  doneBookText:
+    "We saved your preference for {when}. Our team will text you to confirm the exact time.",
+  doneUpdated: "We updated your request",
+  doneUpdatedText:
+    "Your new preference is {when}. Our team will text you to confirm the exact time.",
+  doneArea: "Thanks — we got your details",
+  doneAreaText: "Our team will contact you to check if we serve your area.",
+  doneCallback: "We’ll call you back",
+  doneCallbackText: "Someone from our team will call you as soon as possible.",
+  sooner: "Need us sooner? Call",
+  unavailable: "Link not available",
+  unavailableText: "This link is not active. Please call us directly.",
+  powered: "Powered by Plenum",
+};
+
+const pt: typeof en = {
+  bookSub: "Peça uma visita em casa",
+  callbackSub: "Peça um retorno",
+  pickDay: "Escolha o dia",
+  pickPeriod: "Manhã ou tarde?",
+  noDays: "Sem dias livres agora — use o link de retorno ou ligue para nós.",
+  period: { morning: "Manhã", afternoon: "Tarde" },
+  details: "Seus dados",
+  name: "Nome",
+  phone: "Telefone",
+  address: "Endereço do serviço",
+  zip: "CEP (ZIP)",
+  service: "O que você precisa?",
+  serviceAny: "Ainda não sei",
+  when: "Melhor horário para ligar",
+  whenOpt: {
+    asap: "O quanto antes",
+    morning: "Manhã",
+    afternoon: "Tarde",
+    evening: "Noite",
+  },
+  note: "Observações (opcional)",
+  consentLabel: "Aceito receber ligações e mensagens",
+  submitBook: "Pedir esta visita",
+  submitCallback: "Pedir retorno",
+  sending: "Enviando…",
+  errFields: "Confira os campos destacados.",
+  errDay: "Esse dia não está mais disponível. Escolha outro.",
+  errGeneric: "Algo deu errado. Por favor, ligue para nós.",
+  doneBook: "Pedido recebido!",
+  doneBookText:
+    "Guardamos sua preferência para {when}. Nossa equipe vai mandar uma mensagem para confirmar o horário.",
+  doneUpdated: "Atualizamos seu pedido",
+  doneUpdatedText:
+    "Sua nova preferência é {when}. Nossa equipe vai mandar uma mensagem para confirmar o horário.",
+  doneArea: "Obrigado — recebemos seus dados",
+  doneAreaText: "Nossa equipe vai entrar em contato para ver se atendemos sua região.",
+  doneCallback: "Vamos ligar para você",
+  doneCallbackText: "Alguém da nossa equipe vai ligar o mais rápido possível.",
+  sooner: "Precisa antes? Ligue",
+  unavailable: "Link indisponível",
+  unavailableText: "Este link não está ativo. Ligue diretamente para nós.",
+  powered: "Powered by Plenum",
+};
+
+export type PublicText = typeof en;
+export const PUBLIC_TEXT = { en, pt } as const;
