@@ -236,7 +236,9 @@ Supabase local não sobe.
 - [ ] ZIP codes atendidos pela High Flow (sem eles a IA não confirma área e passa para a Júlia).
 - [ ] Telefone comercial da High Flow (`{business_phone}` no texto de HELP).
 - [ ] E-mails reais da equipe da High Flow (para convidar pela tela Equipe quando o painel estiver na nuvem).
-- [ ] Criar org **H SCALE** no Supabase + projetos `h-scale-dev` e `h-scale-prod` (SETUP §2).
+- [x] Org **H SCALE** + projeto `h-scale-prod` (us-east-1, Free) criados em 2026-12-07; 11 migrations
+      aplicadas e só a configuração da High Flow (sem leads, usuários, número ou chave de formulário de teste).
+      Falta: `h-scale-dev` (opcional), Auth (SETUP §2.6), plano Pro antes de uso real.
 - [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
 - [ ] Advogado: texto de consentimento cobrindo **SMS e ligações** (rascunho `draft-2026-12-04` no seed).
 - [ ] Textos de STOP/HELP no Messaging Service da Twilio (SETUP §5).
