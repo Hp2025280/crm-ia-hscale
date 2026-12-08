@@ -6,7 +6,13 @@ import { money, PageHead, URGENCY_PILL } from "@/components/plenum/ui";
 import { getDictionary } from "@/lib/i18n/server";
 import { formatDay, label, todayIn, zonedTimeToUtc } from "@/lib/panel/format";
 import { getPanelContext, isManager, requireRole } from "@/lib/panel/session";
-import { financingPlans, nextStep, recoveryCadence, recoveryPriority } from "@/lib/recovery/rules";
+import {
+  financingPlans,
+  nextStep,
+  reactivationEligible,
+  recoveryCadence,
+  recoveryPriority,
+} from "@/lib/recovery/rules";
 import { OutcomeButtons } from "../leads/drawer-parts";
 import { FinancingButton } from "../leads/financing";
 import { AttemptButton, CadenceEditor, ReactivateButton } from "./recovery-parts";
@@ -50,12 +56,12 @@ async function Recovery({
       "id, first_name, last_name, stage, service_type, urgency, deal_value_cents, next_action_at, won_at, lost_reason, updated_at",
     )
     .eq("tenant_id", ctx.tenantId)
-    .in("stage", ["estimate", "recovery", "won", "lost", "contacting"])
+    .in("stage", ["estimate", "recovery", "won", "lost", "dormant"])
     .limit(5000);
   // Salespeople work their own opportunities (Plenum).
   if (ctx.role === "sales") leadsQ = leadsQ.eq("assigned_user_id", ctx.userId);
 
-  const [leadsR, attemptsR, recoveredR, reportsR, settingsR] = await Promise.all([
+  const [leadsR, attemptsR, recoveredR, reportsR, settingsR, optedR] = await Promise.all([
     leadsQ,
     ctx.db
       .from("pipeline_events")
@@ -82,8 +88,17 @@ async function Recovery({
       .select("financing, recovery_cadence")
       .eq("tenant_id", ctx.tenantId)
       .single(),
+    ctx.db
+      .from("conversations")
+      .select("lead_id")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("state", "opted_out")
+      .limit(20000),
   ]);
-  for (const r of [leadsR, attemptsR, recoveredR, reportsR, settingsR]) if (r.error) throw r.error;
+  for (const r of [leadsR, attemptsR, recoveredR, reportsR, settingsR, optedR]) {
+    if (r.error) throw r.error;
+  }
+  const optedOut = new Set((optedR.data ?? []).map((c) => c.lead_id));
 
   const leads = leadsR.data ?? [];
   const attempts = new Map<string, number>();
@@ -114,11 +129,7 @@ async function Recovery({
     ),
   );
   const old = leads
-    .filter(
-      (l) =>
-        (l.stage === "lost" && at(l.updated_at) < now - 45 * DAY && l.lost_reason !== "notfit") ||
-        (l.stage === "contacting" && at(l.updated_at) < now - 21 * DAY),
-    )
+    .filter((l) => reactivationEligible(l, now, optedOut.has(l.id)))
     .sort((a, b) => (b.deal_value_cents ?? 0) - (a.deal_value_cents ?? 0));
 
   const name = (l: { first_name: string | null; last_name: string | null }) =>

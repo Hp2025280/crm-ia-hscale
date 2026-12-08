@@ -310,6 +310,11 @@ export function FinancingPlansForm({ plans }: { plans: FinancingPlan[] }) {
         });
       }}
     >
+      {!rows.length && (
+        <div className="sm" style={{ marginBottom: 8 }}>
+          {fin.noPlans}
+        </div>
+      )}
       <div className="tw">
         <table className="jt">
           <thead>
@@ -362,7 +367,6 @@ export function FinancingPlansForm({ plans }: { plans: FinancingPlan[] }) {
                     className="btn sm ghost"
                     aria-label={fin.remove}
                     title={fin.remove}
-                    disabled={rows.length <= 1}
                     onClick={() => {
                       setMsg(null);
                       setRows((prev) => prev.filter((_, j) => j !== i));
@@ -386,9 +390,9 @@ export function FinancingPlansForm({ plans }: { plans: FinancingPlan[] }) {
                 ...prev,
                 {
                   id: `f${Date.now().toString(36)}`,
-                  name: "36 mo · 5.99% APR",
-                  apr: 5.99,
-                  months: 36,
+                  name: "",
+                  apr: 0,
+                  months: 12,
                 },
               ])
             }

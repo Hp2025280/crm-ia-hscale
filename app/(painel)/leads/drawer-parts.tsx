@@ -158,6 +158,9 @@ export function OutcomeButtons({
                   </option>
                 ))}
               </select>
+              <div className="sm" style={{ marginTop: 6 }}>
+                {t.pl.drawer.lostHint}
+              </div>
             </label>
           </form>
         </Modal>

@@ -199,7 +199,7 @@ export async function saveQuote(leadId: string, options: unknown): Promise<Resul
 /* ---------- settings: financing plans and recovery cadence ---------- */
 
 export async function saveFinancingPlans(plans: unknown): Promise<Result> {
-  const parsed = financingSchema.min(1).safeParse(plans);
+  const parsed = financingSchema.safeParse(plans);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const ctx = await getPanelContext();
   if (!isManager(ctx.role)) return { ok: false, error: "forbidden" };

@@ -129,11 +129,25 @@ describe("dashboard metrics", () => {
 
 describe("playbook content", () => {
   it("has both languages for every card", () => {
-    for (const list of [PLAYBOOK.scripts, PLAYBOOK.follow, PLAYBOOK.close, PLAYBOOK.obj]) {
+    const lists = [
+      PLAYBOOK.company,
+      PLAYBOOK.scripts,
+      PLAYBOOK.follow,
+      PLAYBOOK.close,
+      PLAYBOOK.obj,
+    ];
+    for (const list of lists) {
       for (const card of list) {
         expect(card.t[0] && card.t[1] && card.b[0] && card.b[1]).toBeTruthy();
       }
     }
     expect(PLAYBOOK.train.length).toBeGreaterThan(0);
+  });
+
+  it("follows the High Flow playbook: no pressure closes, no made-up prices", () => {
+    const text = JSON.stringify(PLAYBOOK);
+    expect(text).not.toMatch(/move forward today/i);
+    expect(text).not.toMatch(/\$\d/); // no example prices (they are not offers)
+    expect(text).toContain("Essential · Comfort · Advanced · Elite");
   });
 });

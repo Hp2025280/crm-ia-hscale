@@ -42,6 +42,8 @@ export function FinancingButton({
     fin.textFoot,
   ].join("\n");
 
+  // No approved plans → no simulator (playbook: confirm terms before simulating).
+  if (!plans.length) return null;
   return (
     <>
       <button

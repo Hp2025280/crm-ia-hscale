@@ -146,6 +146,9 @@ visita com texto + fotos (áudio depois). Envio de SMS pelo navegador do Plenum 
       Vendas (prioridade, cadência, reativação), orçamento de 4 opções e simulador de financiamento
 - [x] **V4 (2026-12-07):** páginas públicas "Agendar" (`/book`) e "Me ligue" (`/callback`) nos
       domínios das landing pages (criam pedido; humano confirma) + links em Configurações
+- [x] **Alinhamento ao playbook v1.0 (2026-12-07):** financiamento só com planos aprovados,
+      orçamento Essential/Comfort/Advanced/Elite, cadência 0/1/3/5/7/14, reativação em 60 dias,
+      motivos de perda do playbook, conteúdo do playbook da High Flow
 
 ## Fase 4b — Painel complementar (peso ~3%)
 
@@ -153,7 +156,7 @@ visita com texto + fotos (áudio depois). Envio de SMS pelo navegador do Plenum 
 - [x] Dashboard (tempo de resposta, contato, agendamento) — feito no V2 do Plenum
 - [x] Valor do negócio e ganho/perdido com receita (feito na 4c)
 - [ ] Import CSV do Housecall Pro
-- [ ] Playbook (conteúdo estático)
+- [x] Playbook (conteúdo estático) — High Flow v1.0
 - [ ] "Esqueci minha senha"
 
 ## Fase 5 — Follow-ups e lembretes (peso ~7%)

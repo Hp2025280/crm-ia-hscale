@@ -7,6 +7,7 @@ import { PageHead } from "@/components/plenum/ui";
 import {
   PLAYBOOK,
   PLAYBOOK_TABS,
+  PLAYBOOK_VERSION,
   type PlaybookCard,
   type PlaybookTab,
 } from "@/lib/playbook/content";
@@ -68,7 +69,7 @@ export function PlaybookView({ company }: { company: string }) {
   const { locale, t } = useI18n();
   const pb = t.pl2.pb;
   const L = locale === "pt" ? 1 : 0;
-  const [tab, setTab] = useState<PlaybookTab>("scripts");
+  const [tab, setTab] = useState<PlaybookTab>("company");
   const [check, toggleCheck, resetCheck] = useProgress("plenum.pb.check");
   const [train, toggleTrain] = useProgress("plenum.pb.train");
 
@@ -171,8 +172,8 @@ export function PlaybookView({ company }: { company: string }) {
                       {x.d[L]}
                     </div>
                     <span className="pill">
-                      <Icon name="clock" size={11} />
-                      {x.m} min
+                      <Icon name="note" size={11} />
+                      {pb.pages} {x.p}
                     </span>
                   </div>
                   <button
@@ -198,12 +199,14 @@ export function PlaybookView({ company }: { company: string }) {
     );
   } else {
     body = (
-      <div className="card">
-        <div className="empty">
-          <h4>{pb.companyEmpty}</h4>
-          <div>{pb.companyEmptySub}</div>
+      <>
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="sm">
+            {pb.source} {PLAYBOOK_VERSION}
+          </div>
         </div>
-      </div>
+        {cards(PLAYBOOK.company)}
+      </>
     );
   }
 

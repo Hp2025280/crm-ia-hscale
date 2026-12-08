@@ -139,6 +139,7 @@ export const plEn = {
     consent: "SMS consent",
     calls: "Calls",
     lostReason: "Why was it lost?",
+    lostHint: "No response after the cycle? Use the Dormant stage — it is not a confirmed loss.",
   },
   msgs: {
     eyebrow: "Messages",
@@ -339,6 +340,7 @@ export const plPt: PlDictionary = {
     consent: "Consentimento de SMS",
     calls: "Ligações",
     lostReason: "Por que foi perdido?",
+    lostHint: "Sem resposta depois do ciclo? Use a etapa Dormant — não é perda confirmada.",
   },
   msgs: {
     eyebrow: "Mensagens",

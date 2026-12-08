@@ -17,13 +17,16 @@ export const OBJECTIONS = [
 ] as const;
 export type Objection = (typeof OBJECTIONS)[number];
 
+/**
+ * Playbook v1.0 "Status e motivos de perda": competitor, price, timing, scope, withdrew, not
+ * eligible. "No response" is not a loss — the lead goes to Dormant.
+ */
 export const LOSS_REASONS = [
   "price",
   "competitor",
   "timing",
-  "nofinance",
-  "nodecision",
-  "noresponse",
+  "scope",
+  "withdrew",
   "notfit",
   "other",
 ] as const;
@@ -88,16 +91,13 @@ export const financingPlanSchema = z.object({
 export type FinancingPlan = z.infer<typeof financingPlanSchema>;
 export const financingSchema = z.array(financingPlanSchema).max(6);
 
-export const DEFAULT_FINANCING: FinancingPlan[] = [
-  { id: "f1", name: "12 mo · 0% APR", apr: 0, months: 12 },
-  { id: "f2", name: "60 mo · 8.99% APR", apr: 8.99, months: 60 },
-  { id: "f3", name: "120 mo · 10.99% APR", apr: 10.99, months: 120 },
-];
-
-/** Stored plans, or the Plenum defaults when none (or invalid) are stored. */
+/**
+ * Plans the company approved. There are no defaults: the playbook says lender, APR and terms
+ * must be confirmed before the simulator is turned on, so with no plans it stays hidden.
+ */
 export function financingPlans(stored: unknown): FinancingPlan[] {
   const parsed = financingSchema.safeParse(stored);
-  return parsed.success && parsed.data.length ? parsed.data : DEFAULT_FINANCING;
+  return parsed.success ? parsed.data : [];
 }
 
 /** Monthly payment (amortized). Amounts in cents. */
@@ -109,6 +109,8 @@ export function monthlyPayment(principalCents: number, apr: number, months: numb
 
 /* ---------- recovery cadence ---------- */
 
+const DAY = 86_400_000;
+
 export const recoveryStepSchema = z.object({
   day: z.int().min(0).max(365),
   ch: z.enum(CHANNELS),
@@ -116,14 +118,37 @@ export const recoveryStepSchema = z.object({
 export type RecoveryStep = z.infer<typeof recoveryStepSchema>;
 export const recoveryCadenceSchema = z.array(recoveryStepSchema).min(1).max(12);
 
+/**
+ * High Flow playbook v1.0, "Cadência pós-orçamento": day 0 Richard sends the proposal (SMS or
+ * e-mail), day 1 call, day 3 call or SMS, day 5 Júlia + Richard, day 7 and day 14 Júlia. Day
+ * 60–90 reactivation is the Reactivation tab (see reactivationEligible).
+ */
 export const DEFAULT_RECOVERY_CADENCE: RecoveryStep[] = [
-  { day: 0, ch: "call" },
+  { day: 0, ch: "sms" },
   { day: 1, ch: "call" },
-  { day: 3, ch: "sms" },
-  { day: 7, ch: "email" },
+  { day: 3, ch: "call" },
+  { day: 5, ch: "call" },
+  { day: 7, ch: "call" },
   { day: 14, ch: "call" },
-  { day: 30, ch: "call" },
 ];
+
+/** Playbook: reactivate eligible opportunities after 60–90 days. */
+export const REACTIVATION_DAYS = 60;
+
+/**
+ * Reactivation list (playbook day 60–90): dormant opportunities (no response after the cycle)
+ * and losses for timing ("later"). Confirmed losses for other reasons are not chased ("não
+ * insistir"), and nobody who opted out is listed.
+ */
+export function reactivationEligible(
+  lead: { stage: string; lost_reason: string | null; updated_at: string },
+  now: number,
+  optedOut: boolean,
+): boolean {
+  if (optedOut) return false;
+  if (Date.parse(lead.updated_at) > now - REACTIVATION_DAYS * DAY) return false;
+  return lead.stage === "dormant" || (lead.stage === "lost" && lead.lost_reason === "timing");
+}
 
 export function recoveryCadence(stored: unknown): RecoveryStep[] {
   const parsed = recoveryCadenceSchema.safeParse(stored);
@@ -134,8 +159,6 @@ export function recoveryCadence(stored: unknown): RecoveryStep[] {
 export function nextStep(cadence: RecoveryStep[], attempts: number): RecoveryStep {
   return cadence[Math.min(attempts, cadence.length - 1)] ?? { day: 0, ch: "call" };
 }
-
-const DAY = 86_400_000;
 
 /**
  * When the next follow-up is due after logging attempt number `attempts` (1-based count after
@@ -172,10 +195,11 @@ export function recoveryPriority(
 /* ---------- 4-option quote ---------- */
 
 export const QUOTE_NAMES: readonly (readonly [string, string])[] = [
-  ["Essential", "Essencial"],
-  ["Intermediate A", "Intermediária A"],
-  ["Intermediate B", "Intermediária B"],
-  ["Premium", "Premium"],
+  // Playbook v1.0 "Quatro opções de instalação" (names suggested by H; Richard defines scope).
+  ["Essential", "Essential"],
+  ["Comfort", "Comfort"],
+  ["Advanced", "Advanced"],
+  ["Elite", "Elite"],
 ];
 
 export const quoteOptionSchema = z.object({

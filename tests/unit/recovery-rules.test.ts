@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_FINANCING,
   DEFAULT_RECOVERY_CADENCE,
   emptyQuote,
   financingPlans,
@@ -10,6 +9,8 @@ import {
   quoteOptionsSchema,
   recoveryCadence,
   recoveryPriority,
+  reactivationEligible,
+  LOSS_REASONS,
   stageAfterReport,
 } from "@/lib/recovery/rules";
 
@@ -38,10 +39,10 @@ describe("financing", () => {
     expect(monthlyPayment(1_200_000, 0, 12)).toBe(100_000);
     expect(monthlyPayment(0, 8.99, 60)).toBe(0);
   });
-  it("falls back to the default plans when none or invalid are stored", () => {
-    expect(financingPlans([])).toEqual(DEFAULT_FINANCING);
-    expect(financingPlans(null)).toEqual(DEFAULT_FINANCING);
-    expect(financingPlans([{ id: "x", name: "", apr: 5, months: 12 }])).toEqual(DEFAULT_FINANCING);
+  it("has no default plans: the simulator stays off until plans are approved (playbook p. 21)", () => {
+    expect(financingPlans([])).toEqual([]);
+    expect(financingPlans(null)).toEqual([]);
+    expect(financingPlans([{ id: "x", name: "", apr: 5, months: 12 }])).toEqual([]);
     const custom = [{ id: "a", name: "36 mo", apr: 5.99, months: 36 }];
     expect(financingPlans(custom)).toEqual(custom);
   });
@@ -60,15 +61,18 @@ describe("recovery cadence", () => {
   });
   it("next step repeats the last step", () => {
     const c = DEFAULT_RECOVERY_CADENCE;
-    expect(nextStep(c, 0)).toEqual({ day: 0, ch: "call" });
-    expect(nextStep(c, 2)).toEqual({ day: 3, ch: "sms" });
-    expect(nextStep(c, 99)).toEqual({ day: 30, ch: "call" });
+    // Playbook p. 24: day 0 proposal text, then calls on days 1, 3, 5, 7 and 14.
+    expect(c.map((s) => s.day)).toEqual([0, 1, 3, 5, 7, 14]);
+    expect(nextStep(c, 0)).toEqual({ day: 0, ch: "sms" });
+    expect(nextStep(c, 2)).toEqual({ day: 3, ch: "call" });
+    expect(nextStep(c, 99)).toEqual({ day: 14, ch: "call" });
   });
   it("schedules the gap to the next step, at least one day", () => {
     const c = DEFAULT_RECOVERY_CADENCE;
     expect(nextFollowUpAt(c, 1, NOW)?.getTime()).toBe(NOW + DAY); // day 0 → day 1
     expect(nextFollowUpAt(c, 2, NOW)?.getTime()).toBe(NOW + 2 * DAY); // day 1 → day 3
-    expect(nextFollowUpAt(c, 4, NOW)?.getTime()).toBe(NOW + 7 * DAY); // day 7 → day 14
+    expect(nextFollowUpAt(c, 4, NOW)?.getTime()).toBe(NOW + 2 * DAY); // day 5 → day 7
+    expect(nextFollowUpAt(c, 5, NOW)?.getTime()).toBe(NOW + 7 * DAY); // day 7 → day 14
     expect(
       nextFollowUpAt(
         [
@@ -95,11 +99,12 @@ describe("4-option quote", () => {
   it("starts with the Plenum option names", () => {
     expect(emptyQuote("en").map((o) => o.name)).toEqual([
       "Essential",
-      "Intermediate A",
-      "Intermediate B",
-      "Premium",
+      "Comfort",
+      "Advanced",
+      "Elite",
     ]);
-    expect(emptyQuote("pt")[0]?.name).toBe("Essencial");
+    // Playbook option names are kept in English in both languages.
+    expect(emptyQuote("pt").map((o) => o.name)).toEqual(emptyQuote("en").map((o) => o.name));
   });
   it("needs exactly 4 options and at most one chosen", () => {
     const q = emptyQuote("en");
@@ -109,5 +114,47 @@ describe("4-option quote", () => {
     expect(quoteOptionsSchema.safeParse(two).success).toBe(false);
     const neg = q.map((o) => ({ ...o, price_cents: -1 }));
     expect(quoteOptionsSchema.safeParse(neg).success).toBe(false);
+  });
+});
+
+describe("playbook alignment", () => {
+  const old = new Date(NOW - 61 * DAY).toISOString();
+  const recent = new Date(NOW - 10 * DAY).toISOString();
+
+  it("reactivates dormant leads and 'not now' losses after 60 days only (p. 24)", () => {
+    expect(
+      reactivationEligible({ stage: "dormant", lost_reason: null, updated_at: old }, NOW, false),
+    ).toBe(true);
+    expect(
+      reactivationEligible({ stage: "lost", lost_reason: "timing", updated_at: old }, NOW, false),
+    ).toBe(true);
+    expect(
+      reactivationEligible({ stage: "dormant", lost_reason: null, updated_at: recent }, NOW, false),
+    ).toBe(false);
+  });
+
+  it("does not chase confirmed losses or opted-out leads (p. 23)", () => {
+    expect(
+      reactivationEligible(
+        { stage: "lost", lost_reason: "competitor", updated_at: old },
+        NOW,
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      reactivationEligible({ stage: "dormant", lost_reason: null, updated_at: old }, NOW, true),
+    ).toBe(false);
+  });
+
+  it("uses the playbook loss reasons; 'no response' is Dormant, not a loss (p. 26)", () => {
+    expect([...LOSS_REASONS]).toEqual([
+      "price",
+      "competitor",
+      "timing",
+      "scope",
+      "withdrew",
+      "notfit",
+      "other",
+    ]);
   });
 });

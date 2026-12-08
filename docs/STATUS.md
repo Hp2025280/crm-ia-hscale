@@ -4,8 +4,29 @@ _Última atualização: 2026-12-07_
 
 ## Onde paramos
 
-**V4 da reconstrução visual Plenum concluída — reconstrução V1–V4 completa** (2026-12-07, não
-commitada).
+**Painel alinhado ao playbook da High Flow v1.0** (2026-12-07, não commitado; V1–V4 já no commit
+`d5d6085`).
+
+- **Financiamento sem planos padrão:** a lista começa vazia; sem plano aprovado pelo Richard o
+  simulador some do lead, do orçamento e da Recuperação. Planos podem ser todos removidos.
+- **Orçamento:** opções Essential · Comfort · Advanced · Elite (mesmos nomes em EN e PT).
+- **Cadência pós-orçamento** do playbook: hoje SMS, dias 1, 3, 5, 7 e 14 ligação (editável).
+- **Reativação** a partir de 60 dias: leads dormentes ou perdidos por "momento/timing", sem opt-out.
+- **Motivos de perda** do playbook: preço, concorrente, momento, escopo, desistiu, não é o perfil,
+  outro. "Sem resposta" agora é o estágio Dormente (dica no modal de perda). Migration
+  `20261208000005_playbook_loss_reasons.sql` converte os antigos (sem financiamento → preço;
+  sem decisão/sem resposta → outro).
+- **Playbook** (`/playbook`): conteúdo do Sales & Operations Playbook v1.0 (regras da High Flow,
+  scripts, recuperação, checklists, fechamento, objeções, treinamento) com a página de origem.
+- Testes: 130 unitários + 70 de banco passando; playbook, cadência e financiamento vistos no navegador.
+- Limitações: conteúdo do playbook fixo no código (piloto, não por empresa); "esfriar após 3–4
+  tentativas" não é automático.
+
+Próximo: commit do alinhamento, depois Fase 5 (cadência automática + lembrete da visita) ou 4b.
+
+## V4 do Plenum (2026-12-07)
+
+**V4 da reconstrução visual Plenum concluída — reconstrução V1–V4 completa** (commit `d5d6085`).
 
 - **Páginas públicas** no domínio das landing pages (o servidor descobre a empresa pelo domínio,
   nunca por campo da página):
@@ -28,8 +49,6 @@ commitada).
 - Limitações: sem limite de envios por IP (igual às landing pages); observações do formulário não
   passam pela detecção de emergência (igual ao formulário do site).
 
-Próximo: commit da reconstrução (V1–V4), depois Fase 5 (cadência automática + lembrete da visita)
-ou 4b.
 
 ## V3 do Plenum (2026-12-07)
 

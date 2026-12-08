@@ -10,6 +10,7 @@ import type {
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { serverEnv } from "@/lib/env";
+import { LOSS_REASONS } from "@/lib/recovery/rules";
 
 /**
  * The only module that talks to Anthropic. Everything else receives an `AiClient`, so tests
@@ -39,18 +40,7 @@ export const reportDraftSchema = z.object({
     z.enum(["price", "spouse", "quotes", "timing", "financing", "trust", "notnow", "other"]),
   ),
   outcome: z.enum(["visited", "estimate", "followup", "won", "lost"]).nullable(),
-  lost_reason: z
-    .enum([
-      "price",
-      "competitor",
-      "timing",
-      "nofinance",
-      "nodecision",
-      "noresponse",
-      "notfit",
-      "other",
-    ])
-    .nullable(),
+  lost_reason: z.enum(LOSS_REASONS).nullable(),
   next_step: z.enum(["call", "sms", "email", "quote", "visit"]).nullable(),
 });
 export type ReportDraft = z.infer<typeof reportDraftSchema>;
