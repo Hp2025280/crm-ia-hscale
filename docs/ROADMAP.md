@@ -161,6 +161,8 @@ visita com texto + fotos (áudio depois). Envio de SMS pelo navegador do Plenum 
 
 ## Fase 5 — Follow-ups e lembretes (peso ~7%)
 
+- [x] Proteção contra spam nos formulários (robô / ZIP fora da área → sem SMS automático) — 2026-12-11
+
 - [ ] Cadência do playbook: SMS imediato, ligação ≤1 min, 2ª ligação 15–30 min, SMS 2–3h, ligação
       dia 1, SMS dia 3, ligação dia 5, SMS dia 7 (lead vira `dormant`); dias contados da chegada;
       ligações movidas para o próximo horário comercial

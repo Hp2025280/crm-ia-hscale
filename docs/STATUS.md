@@ -1,10 +1,35 @@
 # Status — H SCALE
 
-_Última atualização: 2026-12-08_
+_Última atualização: 2026-12-10_
 
 ## Onde paramos
 
-**Produção no ar + site da High Flow ligado ao CRM** (2026-12-08).
+**SMS ligado em produção** (2026-12-10).
+
+- Twilio: número +1 774-352-5520 (Dennis, MA), Messaging Service `MG0b7ec35a01f9a996ab0c637cabbd8fc6`,
+  campanha A2P 10DLC Low Volume Mixed **Verified**. Webhook de entrada do Messaging Service →
+  `https://crm-hp.vercel.app/api/webhooks/twilio/sms`; status de entrega vai por mensagem.
+  Permissões geográficas: EUA/Canadá (+1) ligados (vinham desligados, erro 21408).
+- Produção: número em `phone_numbers`; Vercel com `SMS_PROVIDER=twilio` + chaves Twilio (redeploy
+  feito; a Vercel pede código por e-mail para criar deploy). Teste ponta a ponta OK: SMS de um
+  celular → lead + alerta → IA respondeu fora do horário → `delivered`.
+- Equipe: Richard (owner, `alert_phone` +1 774-470-8229) e Júlia (office, celular brasileiro +55,
+  convite pendente de aceite), ambos com alertas ligados. Decisão do Vitor (2026-12-11): SMS de
+  alerta só no horário comercial (lead novo, lead respondeu); emergência continua 24h; o resto só no painel.
+- ZIPs: 48 em `service_zips`; ilhas fora (e removidas do site).
+- Pendentes: horário real da High Flow (seg–sex 07–17, sáb 07–16, domingo a confirmar com o
+  Richard; hoje está o provisório seg–sex 08–15), chave do Google Ads na Vercel
+  (`upload-ad-conversions` sai sem enviar quando ela falta; 1 conversão parada na fila).
+
+- **Proteção contra spam nos formulários** (2026-12-11, código pronto, falta deploy): `lib/leads/spam.ts`
+  marca o lead novo com `qualification.spam_signals` quando o formulário veio de navegador
+  automatizado (Lightpanda, headless, curl, bots…) ou com ZIP fora de `service_zips`. Lead marcado:
+  alerta só no painel ("Check this lead"), sem SMS de alerta, sem SMS de boas-vindas
+  (`scheduled_jobs` skipped `suspected_spam`); sem tarefa de ligação se for robô (ZIP fora da área
+  mantém a tarefa). A ficha mostra os selos e, agora, a mensagem do formulário. Caso real que motivou:
+  "Stephanie Gutierrez" (Lightpanda, ZIP 10001, propaganda de imposto).
+
+**Antes:** produção no ar + site da High Flow ligado ao CRM (2026-12-08).
 
 - Produção: Vercel `crm-hp.vercel.app`, Supabase `h-scale-prod`, Inngest sincronizado.
   `SMS_PROVIDER=off` até o A2P: os SMS ficam registrados como bloqueados (`no_sender_number`).
@@ -16,14 +41,31 @@ _Última atualização: 2026-12-08_
   o CRM guarda só o hash (`lead_sources.server_key_hash`, Settings → Plenum CRM mostra o hash).
   Um script inline invisível guarda gclid/UTMs num cookie por 90 dias. Falhas: novas tentativas
   por WP-Cron (5 min, 20 min, 1 h, 4 h).
-- **Sem checkbox não há consentimento de SMS**: o lead entra "só ligação". `sendSms` bloqueia SMS
+- **Checkbox de consentimento obrigatório** (pedido do Vitor, 2026-12-08): campo "Terms &
+  Conditions" `sms_consent` nos formulários #3 e #4, com o texto `draft-2026-12-04`; sem marcar,
+  o formulário não envia. Plugin 1.1.0 manda `consent` + versão; o CRM grava a prova com IP e
+  navegador do visitante. Testado: sem marcar → "This field is required"; marcado → consentimento
+  gravado e SMS de boas-vindas liberado (só falta o número da Twilio).
+- **Lead sem consentimento** (ex.: entrada antiga ou outro formulário): o lead entra "só ligação". `sendSms` bloqueia SMS
   automáticos (`no_consent`) para lead sem consentimento que nunca mandou mensagem; o alerta e a
   tarefa de primeira ligação saem normalmente. Se o lead mandar SMS, a conversa segue com a IA.
   Isso vale também para a cadência pós-orçamento desses leads.
-- O lead de teste antigo (telefone 555, "HScale Test") **continua em produção**.
+- Instalado e testado em produção (2026-12-08): plugin ativo no site, hash registrado no CRM.
+  Teste pelo formulário Contact com gclid de teste entrando pela home: lead, atribuição (via
+  cookie), tarefa de ligação e SMS bloqueado `no_consent` OK; o CRM recebe ~2 s depois da
+  resposta ao visitante (não atrasa o formulário). Log de envios: WP → Settings → Plenum CRM.
+- Leads de teste em produção (555-0142/0143/0144) apagados em 2026-12-08 (inclusive os 2
+  consentimentos de teste, com o trigger append-only desligado só dentro da transação). As
+  entradas de teste no Fluent Forms (WordPress) continuam lá.
+- A chave pública antiga do "Website form" (`public_key_hash`) fica ligada por decisão do Vitor
+  (não atrapalha: o site usa só a chave de servidor). Dá para desligar depois com
+  `update lead_sources set public_key_hash = null where slug = 'website-form'`.
+- Alertas de lead novo hoje só aparecem no painel: nenhum membro tem `alert_phone` +
+  `receives_alerts`, não há número Twilio ativo e `SMS_PROVIDER=off`. SMS/ligação para o
+  Richard depende do A2P.
 - Atenção: o Elementor Pro do site está com a licença inválida. Depois de mexer no site, limpe o
   cache (LiteSpeed → Toolbox → Purge All).
-- O texto de consentimento ainda é `draft-2026-12-04` (falta revisão jurídica).
+- Texto de consentimento `draft-2026-12-04` revisado pelo jurídico e aprovado pelo Vitor (2026-12-08); mantido como está (o id da versão continua com "draft" no nome).
 
 ## Painel alinhado ao playbook (2026-12-07)
 
@@ -256,19 +298,27 @@ Supabase local não sobe.
 - [ ] **Dias de atendimento** da High Flow (seg–sex? sábado?) — o seed usa seg–sex 8h–15h provisório.
 - [ ] **Qual agenda conectar**: Housecall Pro (que a High Flow já usa) ou Google Calendar? E se entra no
       MVP ou logo depois.
-- [ ] ZIP codes atendidos pela High Flow (sem eles a IA não confirma área e passa para a Júlia).
+- [x] ZIP codes (2026-12-09): 48 ZIPs gravados em produção (Cape Cod + Plymouth County próximo: Plymouth, Wareham, Carver, Kingston, Plympton, Middleborough). Ilhas (Martha's Vineyard,
+  Nantucket) ficam fora por decisão do Vitor (deslocamento); removidas também do site em 2026-12-09.
 - [ ] Telefone comercial da High Flow (`{business_phone}` no texto de HELP).
 - [ ] E-mails reais da equipe da High Flow (para convidar pela tela Equipe quando o painel estiver na nuvem).
 - [x] Org **H SCALE** + projeto `h-scale-prod` (us-east-1, Free) criados em 2026-12-07; 11 migrations
       aplicadas e só a configuração da High Flow (sem leads, usuários, número ou chave de formulário de teste).
       Falta: `h-scale-dev` (opcional), Auth (SETUP §2.6), plano Pro antes de uso real.
-- [ ] **Começar já:** registro A2P 10DLC na Twilio (SETUP §5).
-- [ ] Advogado: texto de consentimento cobrindo **SMS e ligações** (rascunho `draft-2026-12-04` no seed).
+- [x] Registro A2P 10DLC na Twilio — campanha Verified (2026-12-10).
+- [x] Advogado: texto de consentimento `draft-2026-12-04` revisado e aprovado (2026-12-08).
 - [ ] Textos de STOP/HELP no Messaging Service da Twilio (SETUP §5).
 - [ ] Salvar o documento original em `docs/requisitos.md`.
-- [ ] **Google Ads (Fase 4c, SETUP §6b):** Customer ID; acesso admin à conta; criar as 3 conversões de
-      importação + a de formulário e a de clique em "ligar"; projeto Google Cloud com Data Manager API
-      e conta de serviço; adicionar o e-mail da conta de serviço na conta Google Ads.
+- [x] **Google Ads (2026-12-08):** conta 174-733-2084 (auto-tagging ligado); conversões de importação
+      `Plenum - Qualified` (7936125994), `Plenum - Visit confirmed` (7936125997), `Plenum - Won`
+      (7936126000), todas **secundárias**, gravadas em `tenant_settings.google_ads` em produção. O site já
+      dispara as conversões de formulário e de clique em "ligar". Google Cloud: projeto `plenum-517123`,
+      Data Manager API ligada, conta de serviço `plenum-ads-conversions@plenum-517123.iam.gserviceaccount.com`
+      com acesso Standard na conta Ads.
+- [ ] Google Ads: chave JSON da conta de serviço na Vercel (`GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`),
+      primeiro com `GOOGLE_DATA_MANAGER_VALIDATE_ONLY=1`. Depois: passar as 3 para primárias com valores
+      e "Maximize conversion value" (decisão adiada). Atenção: a conta tem 2 conversões de formulário
+      primárias ("Formulario - Envio (site todo)" e "Formulário"), risco de contar lead em dobro.
 - [ ] **DNS:** acesso ao domínio highflowhvac.com para criar `go.highflowhvac.com` (CNAME para a Vercel).
 - [ ] Permissão para usar logo/fotos da High Flow nas landing pages (hoje só texto).
 - [ ] Política de privacidade da High Flow citando SMS, Google Ads e envio de dados com hash ao Google.

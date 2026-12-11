@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/i18n/dictionaries";
 import { PUBLIC_TEXT } from "@/lib/i18n/public";
 import { getDictionary } from "@/lib/i18n/server";
 import { formatDateTime, formatDay, formatPhone, label, leadName } from "@/lib/panel/format";
+import { spamSignalsOf } from "@/lib/leads/spam";
 import { getPanelContext } from "@/lib/panel/session";
 import { emptyQuote, financingPlans, quoteOptionsSchema } from "@/lib/recovery/rules";
 import { CloseButton, DrawerFrame, LeadFields, NoteBox, OutcomeButtons } from "./drawer-parts";
@@ -146,6 +147,8 @@ export async function LeadDrawer({ id, closeHref }: { id: string; closeHref: str
   const name = leadName(lead, formatPhone(lead.phone));
   const optedOut = (optOut.data?.length ?? 0) > 0 || conversation.data?.state === "opted_out";
   const temp = URGENCY_PILL[lead.urgency];
+  const spamSignals = spamSignalsOf(lead.qualification);
+  const formMessage = (lead.qualification as { form_message?: unknown } | null)?.form_message;
   const answers = Object.entries(
     (lead.qualification as { answers?: Record<string, unknown> } | null)?.answers ?? {},
   );
@@ -188,7 +191,17 @@ export async function LeadDrawer({ id, closeHref }: { id: string; closeHref: str
             </Pill>
           )}
           {optedOut && <Pill tone="bad">{t.conversationState.opted_out}</Pill>}
+          {spamSignals.map((s) => (
+            <Pill key={s} tone="bad">
+              {t.pl.drawer.spam[s]}
+            </Pill>
+          ))}
         </div>
+        {spamSignals.length > 0 && (
+          <div className="sm" style={{ marginTop: 6 }}>
+            {t.pl.drawer.spam.note}
+          </div>
+        )}
         <div className="acts" style={{ marginTop: 12 }}>
           <a className="btn sm p" href={`tel:${lead.phone}`}>
             <Icon name="phone" size={14} />
@@ -365,6 +378,15 @@ export async function LeadDrawer({ id, closeHref }: { id: string; closeHref: str
                 )}
               </div>
             ))}
+          </div>
+        )}
+
+        {typeof formMessage === "string" && formMessage !== "" && (
+          <div>
+            <h4>{t.pl.drawer.formMessage}</h4>
+            <div className="sm" style={{ whiteSpace: "pre-wrap" }}>
+              {formMessage}
+            </div>
           </div>
         )}
 

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Plenum CRM Connector
  * Description: Sends Fluent Forms submissions to the Plenum CRM, server to server. Adds nothing to the site's pages or forms.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires PHP: 7.4
  * Author: H SCALE
  *
@@ -14,8 +14,10 @@
  *   the CRM once the visitor already has their answer. Failures are retried by WP-Cron.
  * - A small inline script (no markup, no styles) remembers the ad click (gclid/gbraid/wbraid and
  *   UTMs) in a first-party cookie for 90 days, because cached pages never reach PHP.
- * - The site form has no SMS consent checkbox, so no consent is sent: the CRM saves the lead
- *   as "call only" and does not text it automatically.
+ * - SMS consent: the forms have a required "sms_consent" checkbox (Fluent Forms Terms &
+ *   Conditions field) whose text is PLENUM_CRM_CONSENT_VERSION in the CRM. When it is checked the
+ *   consent goes with the lead, with the visitor's IP and user agent. Without it the CRM saves the
+ *   lead as "call only" and does not text it automatically.
  */
 
 if (!defined('ABSPATH')) {
@@ -26,6 +28,8 @@ const PLENUM_CRM_ENDPOINT = 'https://crm-hp.vercel.app/api/integrations/site-lea
 const PLENUM_CRM_FORMS = array(3, 4);
 const PLENUM_CRM_COOKIE = 'plenum_attr';
 const PLENUM_CRM_MAX_ATTEMPTS = 5;
+// Must match the checkbox text and tenant_settings.consent_texts in the CRM.
+const PLENUM_CRM_CONSENT_VERSION = 'draft-2026-12-04';
 
 /** Fluent Forms service label => CRM service_type. */
 function plenum_crm_services() {
@@ -171,6 +175,10 @@ function plenum_crm_payload(array $d) {
         'client_ip' => plenum_crm_client_ip(),
         'client_user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? substr(sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])), 0, 500) : '',
     );
+    if (plenum_crm_checked($d, 'sms_consent')) {
+        $payload['consent'] = 'true';
+        $payload['consent_version'] = PLENUM_CRM_CONSENT_VERSION;
+    }
     $services = plenum_crm_services();
     if (isset($services[$service])) {
         $payload['service_type'] = $services[$service];
@@ -200,6 +208,19 @@ function plenum_crm_payload(array $d) {
     return array_filter(array_merge($payload, $attribution), function ($value) {
         return $value !== '';
     });
+}
+
+/** A Fluent checkbox arrives as "on" or the label (string) or a list of labels (array). */
+function plenum_crm_checked(array $d, $key) {
+    if (!isset($d[$key])) {
+        return false;
+    }
+    $value = $d[$key];
+    if (is_array($value)) {
+        return count(array_filter($value, 'strlen')) > 0;
+    }
+    $value = strtolower(trim((string) $value));
+    return $value !== '' && !in_array($value, array('0', 'false', 'off', 'no'), true);
 }
 
 function plenum_crm_text(array $d, array $keys) {

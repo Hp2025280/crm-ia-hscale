@@ -2,6 +2,7 @@ import { inngest } from "@/inngest/client";
 import { leadCreated } from "@/inngest/events";
 import { createStaffAlert } from "@/lib/alerts/staff";
 import { createSupabaseAdminClient } from "@/lib/db/admin";
+import { type SpamSignal, spamSignalsOf } from "@/lib/leads/spam";
 import { maskPhone } from "@/lib/sms/phone";
 import { sendSms } from "@/lib/sms/send";
 import { getTemplate, renderTemplate } from "@/lib/sms/templates";
@@ -23,7 +24,14 @@ import { loadTenantContext } from "@/lib/tenant/settings";
  * Owners can switch off the alert SMS, the first-call task and the welcome SMS on the
  * Automations page. Leads without SMS consent (site form with no checkbox) get the alert and
  * the call task; the welcome SMS is refused by sendSms and recorded as blocked (no_consent). The rest of the cadence is Phase 5.
+ * Leads with spam signals (lib/leads/spam.ts) get the panel alert only: no alert SMS, no
+ * welcome SMS, and no call task when the form was sent by an automated browser.
  */
+const SPAM_REASON: Record<SpamSignal, string> = {
+  automated_browser: "Sent by an automated browser (bot)",
+  zip_outside_area: "ZIP outside the service area",
+};
+
 export const newLead = inngest.createFunction(
   { id: "new-lead", triggers: [leadCreated], concurrency: { key: "event.data.leadId", limit: 1 } },
   async ({ event, step }) => {
@@ -34,7 +42,7 @@ export const newLead = inngest.createFunction(
       const tenant = await loadTenantContext(db, tenantId);
       const lead = await db
         .from("leads")
-        .select("first_name, phone, timezone, service_type")
+        .select("first_name, phone, timezone, service_type, qualification")
         .eq("tenant_id", tenantId)
         .eq("id", leadId)
         .single();
@@ -57,6 +65,7 @@ export const newLead = inngest.createFunction(
         firstName: lead.data.first_name,
         maskedPhone: maskPhone(lead.data.phone),
         serviceType: lead.data.service_type,
+        spamSignals: spamSignalsOf(lead.data.qualification),
         // Site forms without the SMS checkbox: no automated texts, the team calls.
         smsConsent: (consents.count ?? 0) > 0,
         alertSms: tenant.settings.automations.new_lead_alert.on,
@@ -65,9 +74,22 @@ export const newLead = inngest.createFunction(
       };
     });
 
+    const suspected = ctx.spamSignals.length > 0;
+
     await step.run("alert-staff", async () => {
       const service =
         ctx.serviceType === "unknown" ? "" : ` (${ctx.serviceType.replace("_", " ")})`;
+      if (suspected) {
+        await createStaffAlert(db, {
+          tenantId,
+          leadId,
+          kind: "new_lead",
+          title: `Check this lead: ${ctx.firstName ?? "unknown name"}${service}`,
+          body: `${ctx.spamSignals.map((s) => SPAM_REASON[s]).join(" · ")}. No automatic texts were sent; check the lead before calling.`,
+          sms: false,
+        });
+        return;
+      }
       await createStaffAlert(db, {
         tenantId,
         leadId,
@@ -80,7 +102,7 @@ export const newLead = inngest.createFunction(
       });
     });
 
-    if (ctx.firstCall)
+    if (ctx.firstCall && !ctx.spamSignals.includes("automated_browser"))
       await step.run("create-first-call-task", async () => {
         const { error } = await db.from("call_tasks").insert({
           tenant_id: tenantId,
@@ -93,6 +115,26 @@ export const newLead = inngest.createFunction(
       });
 
     if (!ctx.welcome) return { welcome: "disabled", inBusinessHours: ctx.inBusinessHours };
+
+    if (suspected) {
+      await step.run("skip-welcome-sms", async () => {
+        const { error } = await db.from("scheduled_jobs").upsert(
+          {
+            tenant_id: tenantId,
+            lead_id: leadId,
+            kind: "cadence_sms",
+            step_key: "welcome_sms",
+            cycle: 1,
+            run_at: new Date().toISOString(),
+            status: "skipped",
+            skip_reason: "suspected_spam",
+          },
+          { onConflict: "tenant_id,lead_id,step_key,cycle" },
+        );
+        if (error) throw error;
+      });
+      return { welcome: "suspected_spam", spamSignals: ctx.spamSignals };
+    }
 
     // Welcome SMS respects the quiet-hours window in the lead's timezone.
     const waitUntil = await step.run("check-quiet-hours", async () => {

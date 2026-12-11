@@ -8,6 +8,7 @@ import { inngest } from "@/inngest/client";
 import { leadCreated } from "@/inngest/events";
 import type { Db } from "@/lib/db/admin";
 import { findOrCreateLead, getOrCreateConversation, logEvent } from "@/lib/leads/records";
+import { assessLeadSpam } from "@/lib/leads/spam";
 import { toE164 } from "@/lib/sms/phone";
 import { loadTenantContext } from "@/lib/tenant/settings";
 
@@ -237,6 +238,15 @@ export async function submitLeadForm(
     if (inserted.error) throw inserted.error;
   }
 
+  // Spam signals are judged once, when the lead is created by this submission.
+  const spamSignals = created
+    ? assessLeadSpam({
+        userAgent: args.userAgent,
+        zip: form.zip,
+        serviceZips: tenant.settings.service_zips,
+      })
+    : [];
+
   await logEvent(db, {
     tenantId,
     leadId: lead.id,
@@ -248,16 +258,24 @@ export async function submitLeadForm(
       sms_consent: Boolean(consentText),
       utm_campaign: attribution?.utm_campaign ?? null,
       has_click_id: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
+      spam_signals: spamSignals.length > 0 ? spamSignals.join(",") : null,
     },
   });
 
-  if (form.message) {
+  if (form.message || spamSignals.length > 0) {
     // Free text from the form is kept as qualification context (not as an SMS).
-    await db
+    const updated = await db
       .from("leads")
-      .update({ qualification: { ...asObject(lead.qualification), form_message: form.message } })
+      .update({
+        qualification: {
+          ...asObject(lead.qualification),
+          ...(form.message ? { form_message: form.message } : {}),
+          ...(spamSignals.length > 0 ? { spam_signals: spamSignals } : {}),
+        },
+      })
       .eq("tenant_id", tenantId)
       .eq("id", lead.id);
+    if (updated.error) throw updated.error;
   }
 
   if (created) {
